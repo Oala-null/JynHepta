@@ -1,0 +1,105 @@
+# JynHepta 示范数据配置
+# 用于演示和测试
+
+# ========================================
+# 数据路径配置
+# ========================================
+data:
+  # 基础数据目录 (项目内示范数据)
+  base_data_path: "./data/sample"
+
+  # 输出目录
+  output_dir: "./data/output"
+
+  # 缓存目录
+  cache_dir: "./data/cache"
+
+  # 日志目录
+  log_dir: "./logs"
+
+# ========================================
+# 知识图谱配置
+# ========================================
+knowledge_graph:
+  # 图谱数据文件 (相对路径)
+  graph_path: "./gnosis/output/knowledge_schema_FIXED.json"
+
+  # 是否自动初始化
+  auto_initialize: true
+
+  # 缓存TTL (秒)
+  cache_ttl: 3600
+
+# ========================================
+# MedGemma 配置
+# ========================================
+medgemma:
+  # API端点
+  # 如果无法访问，可以设置为 null 或空字符串以跳过NER
+  endpoint: "http://192.168.31.196:11434/v1"
+
+  # 模型名称
+  model: "alibayram/medgemma:27b"
+
+  # 是否启用NER (演示数据可以跳过以加快处理)
+  enable_ner: true
+
+  # 批处理大小
+  batch_size: 10
+
+# ========================================
+# 语义匹配配置
+# ========================================
+semantic_matching:
+  # 粗筛候选数
+  top_k: 20
+
+  # 匹配阈值
+  threshold: 0.35
+
+  # 是否启用重排序
+  enable_reranker: true
+
+# ========================================
+# 测试患者配置
+# ========================================
+test_patients:
+  # 示范患者 - 甲状腺癌
+  J66252:
+    description: "甲状腺癌根治术示范案例"
+    total_notes: 5
+    total_fees: 30
+    expected_amount: 18542.00
+    key_procedures:
+      - "甲状腺癌根治术"
+      - "超声刀"
+      - "病理检查"
+
+  # 示范患者 - 诊断检查
+  K03341:
+    description: "甲状腺功能检查示范案例"
+    total_notes: 3
+    total_fees: 15
+    expected_amount: 3580.00
+    key_procedures:
+      - "甲状腺功能测定"
+      - "彩超检查"
+
+# ========================================
+# 系统配置
+# ========================================
+system:
+  # 应用名称
+  name: "JynHepta"
+
+  # 版本
+  version: "4.0.2"
+
+  # 环境
+  env: "demo"
+
+  # 是否调试模式
+  debug: false
+
+  # 默认患者ID
+  default_patient: "J66252"

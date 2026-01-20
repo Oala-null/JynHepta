@@ -1,0 +1,2725 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JynHepta 事件驱动分析查看器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+
+        /* 头部 */
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .header .subtitle {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        /* 加载区域 */
+        .load-section {
+            padding: 30px;
+            text-align: center;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .load-section input[type="file"] {
+            display: none;
+        }
+
+        .load-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .load-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .patient-info {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 6px;
+            display: none;
+        }
+
+        .patient-info.show {
+            display: block;
+        }
+
+        /* 视图切换器 */
+        .view-switcher {
+            display: flex;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .view-tab {
+            flex: 1;
+            padding: 20px;
+            text-align: center;
+            background: #f5f5f5;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: none;
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        .view-tab.active {
+            background: white;
+            color: #667eea;
+            border-bottom: 3px solid #667eea;
+        }
+
+        .view-tab:hover {
+            background: #e8e8e8;
+        }
+
+        /* 视图容器 */
+        .view-container {
+            padding: 30px;
+            min-height: 600px;
+        }
+
+        .view {
+            display: none;
+        }
+
+        .view.active {
+            display: block;
+        }
+
+        /* 临床医师视图 - 超长文书 */
+        .notes-view {
+            max-height: 800px;
+            overflow-y: auto;
+        }
+
+        /* v4.0: Gnosis知识图谱检索框 (Google风格) */
+        .gnosis-search-container {
+            max-width: 800px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        .gnosis-search-box {
+            position: relative;
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.05);
+            transition: box-shadow 0.2s;
+        }
+
+        .gnosis-search-box:hover {
+            box-shadow: 0 2px 16px rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(0, 0, 0, 0.1);
+        }
+
+        .gnosis-search-box.focused {
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(102, 126, 234, 0.3);
+        }
+
+        .gnosis-search-input-wrapper {
+            display: flex;
+            align-items: center;
+            padding: 12px 20px;
+        }
+
+        .gnosis-search-icon {
+            font-size: 20px;
+            color: #9ca3af;
+            margin-right: 12px;
+        }
+
+        .gnosis-search-input {
+            flex: 1;
+            border: none;
+            outline: none;
+            font-size: 16px;
+            color: #333;
+            background: transparent;
+        }
+
+        .gnosis-search-input::placeholder {
+            color: #9ca3af;
+        }
+
+        .gnosis-search-badge {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+
+        /* 搜索结果下拉面板 */
+        .gnosis-results-panel {
+            position: absolute;
+            top: calc(100% + 8px);
+            left: 0;
+            right: 0;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.15);
+            max-height: 400px;
+            overflow-y: auto;
+            display: none;
+            z-index: 1000;
+        }
+
+        .gnosis-results-panel.show {
+            display: block;
+        }
+
+        .gnosis-result-item {
+            padding: 16px 20px;
+            border-bottom: 1px solid #f3f4f6;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .gnosis-result-item:hover {
+            background: #f9fafb;
+        }
+
+        .gnosis-result-item:last-child {
+            border-bottom: none;
+        }
+
+        .gnosis-result-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 4px;
+        }
+
+        .gnosis-result-hint {
+            font-size: 13px;
+            color: #6b7280;
+            margin-bottom: 8px;
+        }
+
+        .gnosis-result-meta {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .gnosis-result-tag {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background: #e5e7eb;
+            color: #4b5563;
+        }
+
+        .gnosis-result-tag.docs {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .gnosis-result-tag.fees {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .gnosis-result-tag.expanded {
+            background: #e9d5ff;
+            color: #6b21a8;
+        }
+
+        /* 无结果提示 */
+        .gnosis-no-results {
+            padding: 40px 20px;
+            text-align: center;
+            color: #9ca3af;
+        }
+
+        .gnosis-no-results-icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+        }
+
+        .gnosis-no-results-text {
+            font-size: 15px;
+            margin-bottom: 8px;
+        }
+
+        .gnosis-no-results-hint {
+            font-size: 13px;
+            color: #d1d5db;
+        }
+
+        /* v4.0.1: 相邻Magic Link推荐样式 */
+        .gnosis-recommendations {
+            margin: 12px 0;
+            padding: 12px;
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+            border-radius: 8px;
+            border: 1px solid #bae6fd;
+        }
+
+        .gnosis-recommendations-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #0369a1;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .gnosis-recommendations-buttons {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .gnosis-recommendation-btn {
+            flex: 1;
+            min-width: 120px;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .gnosis-recommendation-btn.prev {
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+        }
+
+        .gnosis-recommendation-btn.prev:hover {
+            background: #e2e8f0;
+            border-color: #94a3b8;
+            transform: translateX(-2px);
+        }
+
+        .gnosis-recommendation-btn.current {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: 1px solid #667eea;
+            font-weight: 600;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+        }
+
+        .gnosis-recommendation-btn.current:hover {
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .gnosis-recommendation-btn.next {
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+        }
+
+        .gnosis-recommendation-btn.next:hover {
+            background: #e2e8f0;
+            border-color: #94a3b8;
+            transform: translateX(2px);
+        }
+
+        .gnosis-result-tag.fulltext {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        /* v4.0.2: 全局搜索结果样式 */
+        .gnosis-global-search-summary {
+            padding: 16px;
+            background: linear-gradient(135deg, #fef3c7 0%, #fde047 100%);
+            border-radius: 8px;
+            margin-bottom: 12px;
+            border: 2px solid #eab308;
+        }
+
+        .gnosis-match-item {
+            padding: 12px;
+            margin: 8px 0;
+            background: white;
+            border-left: 3px solid #3b82f6;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .gnosis-match-item:hover {
+            background: #f0f9ff;
+            border-left-color: #1d4ed8;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+            transform: translateX(4px);
+        }
+
+        .gnosis-match-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .gnosis-match-number {
+            background: #3b82f6;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .gnosis-match-note {
+            font-size: 13px;
+            font-weight: 600;
+            color: #1e40af;
+        }
+
+        .gnosis-match-context {
+            font-size: 13px;
+            line-height: 1.6;
+            color: #4b5563;
+            padding: 8px;
+            background: #f9fafb;
+            border-radius: 4px;
+            margin-bottom: 8px;
+        }
+
+        .gnosis-match-context mark {
+            background: #fef3c7;
+            font-weight: 600;
+            padding: 2px 4px;
+            border-radius: 2px;
+        }
+
+        .gnosis-match-nav {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .gnosis-nav-btn {
+            padding: 4px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            background: #f8fafc;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .gnosis-nav-btn:hover {
+            background: #e2e8f0;
+            border-color: #94a3b8;
+        }
+
+        .gnosis-more-results {
+            padding: 12px;
+            text-align: center;
+            color: #6b7280;
+            font-size: 13px;
+            font-style: italic;
+            background: #f3f4f6;
+            border-radius: 6px;
+            margin-top: 12px;
+        }
+
+        .note-item {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f9f9f9;
+            border-left: 4px solid #667eea;
+            border-radius: 4px;
+        }
+
+        .note-header {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .note-meta {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 15px;
+        }
+
+        .note-content {
+            line-height: 1.8;
+            white-space: pre-wrap;
+            font-size: 14px;
+            color: #444;
+        }
+
+        /* Magic Links 样式 */
+        .magic-link {
+            color: #667eea;
+            text-decoration: underline;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+
+        .magic-link:hover {
+            color: #764ba2;
+            background: #fff3cd;
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+
+        /* Magic Link 高亮样式 (双向跳转时) */
+        .magic-link-highlight {
+            background: #fef08a !important;
+            padding: 4px 6px !important;
+            border-radius: 4px !important;
+            box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.3) !important;
+            animation: highlight-pulse 1s ease-in-out 2;
+        }
+
+        @keyframes highlight-pulse {
+            0%, 100% { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.3); }
+            50% { box-shadow: 0 0 0 6px rgba(250, 204, 21, 0.5); }
+        }
+
+        /* v4.0: 文本高亮脉冲动画 (用于关键词搜索) */
+        @keyframes pulse {
+            0%, 100% {
+                background-color: #fef3c7;
+                transform: scale(1);
+            }
+            50% {
+                background-color: #fde047;
+                transform: scale(1.05);
+            }
+        }
+
+        /* 消费套餐视图 (v2.2) - 上下文驱动 */
+        .bundles-view {
+            padding: 30px;
+            max-height: 800px;
+            overflow-y: auto;
+        }
+
+        /* 实体高亮样式 */
+        .entity-procedure {
+            background-color: #e3f2fd;
+            border-bottom: 2px solid #2196f3;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-weight: 600;
+            color: #1976d2;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .entity-procedure:hover {
+            background-color: #bbdefb;
+            transform: translateY(-1px);
+        }
+
+        .entity-test {
+            background-color: #f3e5f5;
+            border-bottom: 2px solid #9c27b0;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-weight: 600;
+            color: #7b1fa2;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .entity-test:hover {
+            background-color: #e1bee7;
+            transform: translateY(-1px);
+        }
+
+        .entity-medication {
+            background-color: #fff3e0;
+            border-bottom: 2px solid #ff9800;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-weight: 600;
+            color: #f57c00;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .entity-medication:hover {
+            background-color: #ffe0b2;
+            transform: translateY(-1px);
+        }
+
+        .entity-anatomy {
+            background-color: #e8f5e9;
+            border-bottom: 2px solid #4caf50;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-weight: 600;
+            color: #388e3c;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .entity-anatomy:hover {
+            background-color: #c8e6c9;
+            transform: translateY(-1px);
+        }
+
+        .entity-diagnosis {
+            background-color: #fce4ec;
+            border-bottom: 2px solid #e91e63;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-weight: 600;
+            color: #c2185b;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .entity-diagnosis:hover {
+            background-color: #f8bbd0;
+            transform: translateY(-1px);
+        }
+
+        .entity-other {
+            background-color: #f5f5f5;
+            border-bottom: 2px solid #9e9e9e;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-weight: 600;
+            color: #616161;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .entity-other:hover {
+            background-color: #eeeeee;
+            transform: translateY(-1px);
+        }
+
+        /* 上下文块卡片 */
+        .context-card {
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 25px;
+            overflow: hidden;
+            transition: all 0.3s;
+            scroll-margin-top: 20px; /* 滚动定位时的上边距 */
+        }
+
+        .context-card:hover {
+            border-color: #667eea;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+        }
+
+        /* 上下文块高亮样式（反向跳转时） */
+        .context-card-highlight {
+            border-color: #facc15 !important;
+            background: #fefce8 !important;
+            box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.3) !important;
+            animation: bundle-highlight-pulse 1.5s ease-in-out 2;
+        }
+
+        @keyframes bundle-highlight-pulse {
+            0%, 100% {
+                box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.3);
+                transform: scale(1);
+            }
+            50% {
+                box-shadow: 0 0 0 8px rgba(250, 204, 21, 0.5);
+                transform: scale(1.01);
+            }
+        }
+
+        .context-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .context-title {
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        .context-meta {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+
+        .context-body {
+            padding: 20px;
+            background: #fafafa;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .context-text {
+            font-size: 15px;
+            line-height: 1.8;
+            color: #333;
+            padding: 15px;
+            background: white;
+            border-radius: 6px;
+            border-left: 4px solid #667eea;
+        }
+
+        .bundle-section {
+            padding: 20px;
+        }
+
+        .bundle-section-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .bundle-total {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .consumption-items {
+            list-style: none;
+        }
+
+        .consumption-item {
+            padding: 12px;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background 0.2s;
+        }
+
+        .consumption-item:last-child {
+            border-bottom: none;
+        }
+
+        .consumption-item:hover {
+            background: #f9f9f9;
+        }
+
+        .consumption-item-info {
+            flex: 1;
+        }
+
+        .consumption-item-name {
+            font-weight: 500;
+            color: #333;
+            margin-bottom: 4px;
+        }
+
+        .consumption-item-category {
+            font-size: 12px;
+            color: #666;
+            background: #f0f0f0;
+            padding: 2px 8px;
+            border-radius: 3px;
+            display: inline-block;
+        }
+
+        .consumption-item-amount {
+            font-size: 18px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .bundles-summary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+        }
+
+        .bundles-summary h2 {
+            margin-bottom: 15px;
+            font-size: 24px;
+        }
+
+        .summary-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .stat-item {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 15px;
+            border-radius: 6px;
+        }
+
+        .stat-item .label {
+            font-size: 12px;
+            opacity: 0.9;
+            margin-bottom: 5px;
+        }
+
+        .stat-item .value {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .bundle-card {
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            overflow: hidden;
+            transition: all 0.3s;
+        }
+
+        .bundle-card:hover {
+            border-color: #667eea;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+        }
+
+        .bundle-header {
+            background: #f5f5f5;
+            padding: 20px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .bundle-header:hover {
+            background: #eeeeee;
+        }
+
+        .bundle-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .bundle-icon {
+            font-size: 24px;
+        }
+
+        .bundle-name {
+            font-size: 20px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .bundle-meta {
+            text-align: right;
+        }
+
+        .bundle-amount {
+            font-size: 24px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .bundle-count {
+            font-size: 14px;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .bundle-body {
+            display: none;
+            padding: 20px;
+        }
+
+        .bundle-body.show {
+            display: block;
+        }
+
+        .bundle-items {
+            list-style: none;
+        }
+
+        .bundle-item {
+            padding: 15px;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .bundle-item:last-child {
+            border-bottom: none;
+        }
+
+        .bundle-item:hover {
+            background: #f9f9f9;
+        }
+
+        .item-info {
+            flex: 1;
+        }
+
+        .item-name {
+            font-weight: 500;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .item-category {
+            font-size: 12px;
+            color: #666;
+            background: #f0f0f0;
+            padding: 2px 8px;
+            border-radius: 3px;
+            display: inline-block;
+        }
+
+        .item-amount {
+            font-size: 18px;
+            font-weight: bold;
+            color: #667eea;
+            min-width: 100px;
+            text-align: right;
+        }
+
+        .excluded-section {
+            margin-top: 30px;
+            padding: 20px;
+            background: #fff9e6;
+            border-left: 4px solid #facc15;
+            border-radius: 6px;
+        }
+
+        .excluded-section h3 {
+            color: #ea580c;
+            margin-bottom: 15px;
+        }
+
+        .excluded-items {
+            list-style: none;
+        }
+
+        .excluded-item {
+            padding: 10px;
+            border-bottom: 1px solid #fee;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .excluded-item:last-child {
+            border-bottom: none;
+        }
+
+        .excluded-reason {
+            font-size: 12px;
+            color: #ea580c;
+            margin-top: 3px;
+        }
+
+        /* Auditor视图 - 消费时间树 */
+        .timeline-view {
+            max-height: 800px;
+            overflow-y: auto;
+        }
+
+        .timeline-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .timeline-table th {
+            background: #667eea;
+            color: white;
+            padding: 12px;
+            text-align: left;
+            position: sticky;
+            top: 0;
+        }
+
+        .timeline-table td {
+            padding: 10px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .timeline-table tbody tr:hover {
+            background: #f5f5f5;
+        }
+
+        .event-name-link {
+            color: #667eea;
+            cursor: pointer;
+            text-decoration: underline;
+        }
+
+        .event-name-link:hover {
+            color: #764ba2;
+            font-weight: bold;
+        }
+
+        /* 四源分析模态框 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+            overflow-y: auto;
+        }
+
+        .modal.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: white;
+            width: 90%;
+            max-width: 1000px;
+            max-height: 90vh;
+            overflow-y: auto;
+            border-radius: 12px;
+            position: relative;
+        }
+
+        .modal-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 30px;
+            cursor: pointer;
+        }
+
+        .modal-body {
+            padding: 30px;
+        }
+
+        .source-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 6px;
+        }
+
+        .source-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 8px;
+        }
+
+        .source-content {
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .fee-item, .guideline-item, .evidence-item {
+            padding: 10px;
+            margin: 5px 0;
+            background: white;
+            border-left: 3px solid #667eea;
+            border-radius: 4px;
+        }
+
+        .standard-status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .status-completed {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-missing {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .status-extra {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        /* 空状态 */
+        .empty-state {
+            text-align: center;
+            padding: 60px;
+            color: #999;
+        }
+
+        .empty-state i {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 头部 -->
+        <div class="header">
+            <h1>🌟 JynHepta 事件驱动分析查看器</h1>
+            <p class="subtitle">从"步骤驱动"到"事件驱动" | 临床文书地图 + 187事件地标</p>
+        </div>
+
+        <!-- 加载区域 -->
+        <div class="load-section">
+            <input type="file" id="fileInput" accept=".json">
+            <button class="load-btn" onclick="document.getElementById('fileInput').click()">
+                📂 加载 JynHepta Analysis JSON
+            </button>
+
+            <div id="patientInfo" class="patient-info">
+                <strong>患者ID:</strong> <span id="patientId">-</span> |
+                <strong>生成时间:</strong> <span id="generatedAt">-</span> |
+                <strong>事件数量:</strong> <span id="eventCount">-</span> |
+                <strong>文书数量:</strong> <span id="noteCount">-</span>
+            </div>
+        </div>
+
+        <!-- 视图切换器 -->
+        <div class="view-switcher">
+            <button class="view-tab active" data-view="physician">
+                🏥 临床医师视图<br><small>超长文书 + 双链笔记</small>
+            </button>
+            <button class="view-tab" data-view="bundles">
+                📦 消费套餐视图<br><small>结构化费用分析 (v2.2)</small>
+            </button>
+            <button class="view-tab" data-view="auditor">
+                📊 Auditor视图<br><small>患者消费时间树</small>
+            </button>
+        </div>
+
+        <!-- 视图容器 -->
+        <div class="view-container">
+            <!-- 临床医师视图 -->
+            <div id="physicianView" class="view active">
+                <!-- v4.0: Gnosis知识图谱检索框 -->
+                <div class="gnosis-search-container">
+                    <div class="gnosis-search-box" id="gnosisSearchBox">
+                        <div class="gnosis-search-input-wrapper">
+                            <span class="gnosis-search-icon">🔍</span>
+                            <input
+                                type="text"
+                                class="gnosis-search-input"
+                                id="gnosisSearchInput"
+                                placeholder="Gnosis知识图谱检索 - 搜索医疗实体、手术、药物..."
+                                autocomplete="off"
+                            />
+                            <span class="gnosis-search-badge">Gnosis知识图谱</span>
+                        </div>
+                        <!-- 搜索结果下拉面板 -->
+                        <div class="gnosis-results-panel" id="gnosisResultsPanel">
+                            <!-- 动态填充搜索结果 -->
+                        </div>
+                    </div>
+                </div>
+
+                <div id="notesContainer" class="notes-view">
+                    <div class="empty-state">
+                        <div>📄</div>
+                        <p>请加载JynHepta Analysis JSON文件</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 消费套餐视图 (v2.2) -->
+            <div id="bundlesView" class="view">
+                <div id="bundlesContainer" class="bundles-view">
+                    <div class="empty-state">
+                        <div>📦</div>
+                        <p>请加载包含消费套餐的 v2.2 JSON 文件</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Auditor视图 -->
+            <div id="auditorView" class="view">
+                <div id="timelineContainer" class="timeline-view">
+                    <div class="empty-state">
+                        <div>⏱️</div>
+                        <p>请加载JynHepta Analysis JSON文件</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 四源分析模态框 -->
+    <div id="analysisModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">事件分析</h2>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="modalBody">
+                <!-- 动态内容 -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentData = null;
+        let gnosisSearchIndex = null; // v4.0: 存储frontend_search_index
+
+        // v4.0: Gnosis知识图谱搜索功能
+        function initGnosisSearch() {
+            const searchInput = document.getElementById('gnosisSearchInput');
+            const searchBox = document.getElementById('gnosisSearchBox');
+            const resultsPanel = document.getElementById('gnosisResultsPanel');
+
+            // 焦点事件
+            searchInput.addEventListener('focus', function() {
+                searchBox.classList.add('focused');
+            });
+
+            searchInput.addEventListener('blur', function() {
+                setTimeout(() => {
+                    searchBox.classList.remove('focused');
+                    resultsPanel.classList.remove('show');
+                }, 200);
+            });
+
+            // 输入事件 - 实时搜索
+            searchInput.addEventListener('input', function(e) {
+                const query = e.target.value.trim();
+
+                if (query.length === 0) {
+                    resultsPanel.classList.remove('show');
+                    return;
+                }
+
+                // 执行搜索
+                performGnosisSearch(query);
+            });
+
+            // 回车键 - 执行搜索并跳转到第一个结果
+            searchInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    const query = e.target.value.trim();
+                    if (query.length > 0) {
+                        performGnosisSearch(query, true);
+                    }
+                }
+            });
+        }
+
+        // v4.0: 执行Gnosis搜索
+        function performGnosisSearch(query, autoJump = false) {
+            const resultsPanel = document.getElementById('gnosisResultsPanel');
+
+            if (!gnosisSearchIndex) {
+                resultsPanel.innerHTML = `
+                    <div class="gnosis-no-results">
+                        <div class="gnosis-no-results-icon">⚠️</div>
+                        <div class="gnosis-no-results-text">搜索索引未加载</div>
+                        <div class="gnosis-no-results-hint">请确保已加载包含frontend_search_index的JSON数据</div>
+                    </div>
+                `;
+                resultsPanel.classList.add('show');
+                return;
+            }
+
+            // 模糊搜索：匹配关键词或扩展词
+            const results = [];
+            const queryLower = query.toLowerCase();
+            let hasExactMatch = false;
+
+            for (const [keyword, indexData] of Object.entries(gnosisSearchIndex)) {
+                let matchScore = 0;
+                let matchReason = '';
+
+                // 1. 精确匹配
+                if (keyword.toLowerCase() === queryLower) {
+                    matchScore = 100;
+                    matchReason = '精确匹配';
+                    hasExactMatch = true;
+                }
+                // 2. 关键词包含查询
+                else if (keyword.toLowerCase().includes(queryLower)) {
+                    matchScore = 80;
+                    matchReason = '关键词匹配';
+                }
+                // 3. 查询包含关键词
+                else if (queryLower.includes(keyword.toLowerCase())) {
+                    matchScore = 60;
+                    matchReason = '部分匹配';
+                }
+                // 4. 扩展词匹配 (图谱关联)
+                else if (indexData.expanded_terms && indexData.expanded_terms.length > 0) {
+                    for (const term of indexData.expanded_terms) {
+                        if (term.toLowerCase().includes(queryLower) || queryLower.includes(term.toLowerCase())) {
+                            matchScore = 40;
+                            matchReason = '图谱关联';
+                            break;
+                        }
+                    }
+                }
+
+                if (matchScore > 0) {
+                    results.push({
+                        keyword,
+                        indexData,
+                        matchScore,
+                        matchReason
+                    });
+                }
+            }
+
+            // 按匹配分数排序
+            results.sort((a, b) => b.matchScore - a.matchScore);
+
+            // v4.0.1: 如果没有精确匹配，执行全文搜索并推荐相邻Magic Link
+            if (!hasExactMatch) {
+                const fullTextResult = searchFullTextWithRecommendations(query);
+                if (fullTextResult) {
+                    // 将全文搜索结果插入到最前面
+                    results.unshift(fullTextResult);
+                }
+            }
+
+            // 渲染结果
+            renderGnosisSearchResults(results, query, autoJump);
+        }
+
+        // v4.0.2: 全文搜索（所有匹配项，类似Ctrl+F）
+        function searchFullTextWithRecommendations(query) {
+            if (!window.currentData) return null;
+
+            const queryLower = query.toLowerCase();
+            const allNotes = window.currentData.clinical_notes?.all_notes || [];
+            const allMatches = [];
+
+            // 1. 搜索所有文书中的所有匹配项
+            for (const note of allNotes) {
+                // v4.0.2: 修复 - 从sections中提取content
+                let content = '';
+                const sections = note.sections || [];
+                for (const section of sections) {
+                    if (section.content) {
+                        content += section.content + ' ';
+                    }
+                }
+
+                if (!content) continue; // 跳过空文书
+
+                const lowerContent = content.toLowerCase();
+
+                // 查找该文书中的所有匹配位置
+                let pos = 0;
+                while ((pos = lowerContent.indexOf(queryLower, pos)) !== -1) {
+                    // 提取上下文（前后30个字符）
+                    const contextStart = Math.max(0, pos - 30);
+                    const contextEnd = Math.min(content.length, pos + queryLower.length + 30);
+                    const context = content.substring(contextStart, contextEnd);
+
+                    // 查找该位置前后最近的Magic Link
+                    const forwardLinks = window.currentData.forward_links || {};
+                    const magicLinks = [];
+
+                    for (const [entityText, linkData] of Object.entries(forwardLinks)) {
+                        if (content.includes(entityText)) {
+                            let entityPos = 0;
+                            while ((entityPos = content.indexOf(entityText, entityPos)) !== -1) {
+                                magicLinks.push({
+                                    text: entityText,
+                                    position: entityPos
+                                });
+                                entityPos += entityText.length;
+                            }
+                        }
+                    }
+
+                    // 按位置排序
+                    magicLinks.sort((a, b) => a.position - b.position);
+
+                    // 查找当前位置前后最近的Magic Link
+                    let prevLink = null;
+                    let nextLink = null;
+
+                    for (let i = 0; i < magicLinks.length; i++) {
+                        if (magicLinks[i].position < pos) {
+                            prevLink = magicLinks[i];
+                        } else if (magicLinks[i].position > pos && !nextLink) {
+                            nextLink = magicLinks[i];
+                            break;
+                        }
+                    }
+
+                    allMatches.push({
+                        noteId: note.note_id,
+                        noteTitle: note.title || note.note_title || note.note_type || note.note_id,
+                        position: pos,
+                        context: context,
+                        contextStart: contextStart,
+                        recommendations: {
+                            prev: prevLink,
+                            next: nextLink
+                        }
+                    });
+
+                    pos += queryLower.length; // 移动到下一个可能的匹配位置
+                }
+            }
+
+            if (allMatches.length === 0) return null;
+
+            // 2. 构建汇总结果对象
+            return {
+                keyword: query,
+                indexData: {
+                    docs: [...new Set(allMatches.map(m => m.noteId))], // 去重文书ID
+                    fees: [],
+                    fullTextMatch: true,
+                    totalMatches: allMatches.length,
+                    matches: allMatches, // 所有匹配项详情
+                    isGlobalSearch: true // 标记为全局搜索
+                },
+                matchScore: 90,
+                matchReason: `全文匹配 (${allMatches.length}处)`
+            };
+        }
+
+        // v4.0: 渲染搜索结果
+        function renderGnosisSearchResults(results, query, autoJump) {
+            const resultsPanel = document.getElementById('gnosisResultsPanel');
+
+            if (results.length === 0) {
+                resultsPanel.innerHTML = `
+                    <div class="gnosis-no-results">
+                        <div class="gnosis-no-results-icon">🔍</div>
+                        <div class="gnosis-no-results-text">未找到 "${query}" 相关结果</div>
+                        <div class="gnosis-no-results-hint">尝试搜索：切开、止血、甲状腺癌根治术、超声刀...</div>
+                    </div>
+                `;
+                resultsPanel.classList.add('show');
+                return;
+            }
+
+            // 自动跳转到第一个结果（回车触发）
+            if (autoJump && results.length > 0) {
+                jumpToSearchResult(results[0]);
+                return;
+            }
+
+            // 渲染结果列表
+            let html = '';
+            results.slice(0, 10).forEach((result, index) => {
+                const { keyword, indexData, matchReason } = result;
+                const docsCount = indexData.docs ? indexData.docs.length : 0;
+                const feesCount = indexData.fees ? indexData.fees.length : 0;
+                const expandedCount = indexData.expanded_terms ? indexData.expanded_terms.length : 0;
+
+                // v4.0.2: 检查是否是全局搜索（显示所有匹配项）
+                if (indexData.isGlobalSearch && indexData.matches) {
+                    html += `
+                        <div class="gnosis-global-search-summary">
+                            <div class="gnosis-result-title">"${keyword}" - 全局搜索</div>
+                            <div class="gnosis-result-hint">找到 ${indexData.totalMatches} 处匹配</div>
+                            <div class="gnosis-result-meta">
+                                <span class="gnosis-result-tag docs">📄 ${docsCount}份文书</span>
+                                <span class="gnosis-result-tag fulltext">🔍 全局搜索</span>
+                            </div>
+                        </div>
+                    `;
+
+                    // 渲染所有匹配项（最多显示20个）
+                    indexData.matches.slice(0, 20).forEach((match, matchIndex) => {
+                        // 高亮上下文中的关键词
+                        const highlightedContext = match.context.replace(
+                            new RegExp(`(${keyword})`, 'gi'),
+                            '<mark style="background: #fef3c7; font-weight: 600;">$1</mark>'
+                        );
+
+                        html += `
+                            <div class="gnosis-match-item" onclick="jumpToGlobalMatch(${JSON.stringify(match).replace(/"/g, '&quot;')}, '${keyword}')">
+                                <div class="gnosis-match-header">
+                                    <span class="gnosis-match-number">#${matchIndex + 1}</span>
+                                    <span class="gnosis-match-note">${match.noteTitle}</span>
+                                </div>
+                                <div class="gnosis-match-context">...${highlightedContext}...</div>
+                                ${match.recommendations.prev || match.recommendations.next ? `
+                                    <div class="gnosis-match-nav">
+                                        ${match.recommendations.prev ? `<button class="gnosis-nav-btn" onclick="event.stopPropagation(); jumpToMagicLink('${match.recommendations.prev.text.replace(/'/g, "\\'")}', '${match.noteId}')">⬅️ ${match.recommendations.prev.text}</button>` : ''}
+                                        ${match.recommendations.next ? `<button class="gnosis-nav-btn" onclick="event.stopPropagation(); jumpToMagicLink('${match.recommendations.next.text.replace(/'/g, "\\'")}', '${match.noteId}')">➡️ ${match.recommendations.next.text}</button>` : ''}
+                                    </div>
+                                ` : ''}
+                            </div>
+                        `;
+                    });
+
+                    if (indexData.totalMatches > 20) {
+                        html += `<div class="gnosis-more-results">还有 ${indexData.totalMatches - 20} 个匹配未显示...</div>`;
+                    }
+                } else {
+                    // 常规索引搜索结果
+                    const hasRecommendations = indexData.recommendations &&
+                        (indexData.recommendations.prev || indexData.recommendations.next);
+
+                    html += `
+                        <div class="gnosis-result-item" onclick="jumpToSearchResult(${JSON.stringify(result).replace(/"/g, '&quot;')})">
+                            <div class="gnosis-result-title">${keyword}</div>
+                            <div class="gnosis-result-hint">${indexData.hint || matchReason}</div>
+                            <div class="gnosis-result-meta">
+                                ${docsCount > 0 ? `<span class="gnosis-result-tag docs">📄 ${docsCount}份文书</span>` : ''}
+                                ${feesCount > 0 ? `<span class="gnosis-result-tag fees">💰 ${feesCount}项费用</span>` : ''}
+                                ${expandedCount > 0 ? `<span class="gnosis-result-tag expanded">🔗 ${expandedCount}个关联词</span>` : ''}
+                                ${indexData.fullTextMatch ? `<span class="gnosis-result-tag fulltext">📝 全文匹配</span>` : ''}
+                            </div>
+                        </div>
+                    `;
+
+                    // 如果是全文匹配且有推荐，渲染三选项导航
+                    if (hasRecommendations && index === 0) {
+                        const { prev, next } = indexData.recommendations;
+                        html += `
+                            <div class="gnosis-recommendations">
+                                <div class="gnosis-recommendations-title">💡 相邻Magic Link推荐</div>
+                                <div class="gnosis-recommendations-buttons">
+                                    ${prev ? `<button class="gnosis-recommendation-btn prev" onclick="event.stopPropagation(); jumpToMagicLink('${prev.text.replace(/'/g, "\\'")}', '${indexData.docs[0]}')">⬅️ ${prev.text}</button>` : ''}
+                                    <button class="gnosis-recommendation-btn current" onclick="event.stopPropagation(); jumpToSearchResult(${JSON.stringify(result).replace(/"/g, '&quot;')})">🎯 ${keyword}</button>
+                                    ${next ? `<button class="gnosis-recommendation-btn next" onclick="event.stopPropagation(); jumpToMagicLink('${next.text.replace(/'/g, "\\'")}', '${indexData.docs[0]}')">➡️ ${next.text}</button>` : ''}
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
+            });
+
+            resultsPanel.innerHTML = html;
+            resultsPanel.classList.add('show');
+        }
+
+        // v4.0: 跳转到搜索结果 (精准定位Magic Link)
+        function jumpToSearchResult(result) {
+            const { keyword, indexData } = result;
+
+            // 关闭搜索结果面板
+            document.getElementById('gnosisResultsPanel').classList.remove('show');
+
+            // 如果有关联的文书，跳转到第一个文书
+            if (indexData.docs && indexData.docs.length > 0) {
+                const firstDocId = indexData.docs[0];
+
+                // v4.0: 精准定位 - 查找包含关键词的magic-link元素
+                let targetMagicLink = null;
+                let targetStage = null;
+
+                // 1. 遍历所有阶段
+                const allStages = document.querySelectorAll('[id^="stage-content-"]');
+                for (const stage of allStages) {
+                    // 检查该阶段是否包含目标文书ID
+                    if (stage.innerHTML.includes(firstDocId)) {
+                        targetStage = stage;
+
+                        // 2. 在该阶段内查找所有magic-link
+                        const magicLinks = stage.querySelectorAll('.magic-link');
+                        for (const link of magicLinks) {
+                            const linkText = link.textContent.trim();
+                            // 3. 匹配关键词（支持部分匹配）
+                            if (linkText.includes(keyword) || keyword.includes(linkText)) {
+                                targetMagicLink = link;
+                                break;
+                            }
+                        }
+                        break;
+                    }
+                }
+
+                // 4. 精准跳转到magic-link位置
+                if (targetMagicLink) {
+                    // 滚动到magic-link的精确位置（居中显示）
+                    targetMagicLink.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+                    // 高亮该magic-link（脉冲动画）
+                    highlightMagicLinkPulse(targetMagicLink);
+
+                    console.log(`✅ 精准跳转到Magic Link: "${targetMagicLink.textContent.trim()}"`);
+                }
+                // 5. v4.0.1: 全文匹配 - 跳转到普通文本位置并高亮
+                else if (indexData.fullTextMatch) {
+                    if (targetStage) {
+                        targetStage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        // 使用更精准的文本定位和高亮
+                        highlightFullTextMatch(keyword, targetStage);
+                        console.log(`✅ 全文匹配跳转: "${keyword}" (位置: ${indexData.position})`);
+                    }
+                }
+                // 6. 降级方案：如果没找到magic-link，跳转到阶段并高亮所有关键词
+                else if (targetStage) {
+                    targetStage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    highlightKeywordInNotes(keyword, targetStage);
+                    console.log(`⚠️ 未找到Magic Link，跳转到阶段并高亮关键词: "${keyword}"`);
+                }
+                else {
+                    console.warn(`❌ 未找到文书ID: ${firstDocId}`);
+                }
+            }
+            // 如果有关联费用，跳转到Auditor视图
+            else if (indexData.fees && indexData.fees.length > 0) {
+                switchView('auditor');
+                // 高亮第一个费用项
+                setTimeout(() => {
+                    const firstFeeIndex = indexData.fees[0];
+                    const auditorView = document.getElementById('auditorView');
+                    const feeElement = auditorView.querySelector(`[data-fee-index="${firstFeeIndex}"]`);
+                    if (feeElement) {
+                        feeElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        feeElement.style.background = '#fef3c7';
+                        setTimeout(() => { feeElement.style.background = ''; }, 2000);
+                    }
+                }, 100);
+            }
+        }
+
+        // v4.0: Magic Link脉冲高亮动画
+        function highlightMagicLinkPulse(magicLinkElement) {
+            // 移除之前的高亮
+            document.querySelectorAll('.magic-link-highlight').forEach(el => {
+                el.classList.remove('magic-link-highlight');
+            });
+
+            // 添加高亮类（使用已有的CSS样式）
+            magicLinkElement.classList.add('magic-link-highlight');
+
+            // 添加脉冲动画
+            let pulseCount = 0;
+            const pulseInterval = setInterval(() => {
+                if (pulseCount >= 3) {
+                    clearInterval(pulseInterval);
+                    // 3秒后移除高亮
+                    setTimeout(() => {
+                        magicLinkElement.classList.remove('magic-link-highlight');
+                    }, 3000);
+                    return;
+                }
+                magicLinkElement.style.transform = 'scale(1.05)';
+                setTimeout(() => {
+                    magicLinkElement.style.transform = 'scale(1)';
+                }, 200);
+                pulseCount++;
+            }, 400);
+        }
+
+        // v4.0: 高亮关键词（降级方案：未找到magic-link时使用）
+        function highlightKeywordInNotes(keyword, scopeElement = null) {
+            // 确定搜索范围
+            const searchScope = scopeElement || document;
+            const noteContents = scopeElement
+                ? [scopeElement]
+                : Array.from(document.querySelectorAll('.note-content, #notesContainer'));
+
+            // 临时高亮（3秒后移除）
+            noteContents.forEach(content => {
+                // 避免破坏HTML结构，只处理文本节点
+                const walker = document.createTreeWalker(
+                    content,
+                    NodeFilter.SHOW_TEXT,
+                    null,
+                    false
+                );
+
+                const textNodes = [];
+                while (walker.nextNode()) {
+                    textNodes.push(walker.currentNode);
+                }
+
+                // 遍历文本节点并高亮关键词
+                textNodes.forEach(node => {
+                    const text = node.nodeValue;
+                    if (text.includes(keyword)) {
+                        const parent = node.parentNode;
+                        // 避免修改已有的magic-link或mark标签
+                        if (parent.classList && (parent.classList.contains('magic-link') || parent.tagName === 'MARK')) {
+                            return;
+                        }
+
+                        // 分割文本并插入<mark>标签
+                        const parts = text.split(keyword);
+                        const fragment = document.createDocumentFragment();
+
+                        parts.forEach((part, index) => {
+                            fragment.appendChild(document.createTextNode(part));
+                            if (index < parts.length - 1) {
+                                const mark = document.createElement('mark');
+                                mark.style.cssText = 'background: #fef3c7; padding: 2px 4px; border-radius: 2px; animation: pulse 0.5s ease-in-out 3;';
+                                mark.textContent = keyword;
+                                mark.setAttribute('data-temporary-highlight', 'true');
+                                fragment.appendChild(mark);
+                            }
+                        });
+
+                        parent.replaceChild(fragment, node);
+                    }
+                });
+            });
+
+            // 3秒后移除高亮
+            setTimeout(() => {
+                const marks = document.querySelectorAll('mark[data-temporary-highlight="true"]');
+                marks.forEach(mark => {
+                    const text = document.createTextNode(mark.textContent);
+                    mark.parentNode.replaceChild(text, mark);
+                });
+            }, 3000);
+        }
+
+        // v4.0.1: 全文匹配高亮（更精准的文本定位）
+        function highlightFullTextMatch(keyword, scopeElement) {
+            highlightKeywordInNotes(keyword, scopeElement);
+
+            // 尝试滚动到第一个高亮的位置
+            setTimeout(() => {
+                const firstMark = scopeElement.querySelector('mark[data-temporary-highlight="true"]');
+                if (firstMark) {
+                    firstMark.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    console.log(`🎯 滚动到第一个匹配位置`);
+                }
+            }, 100);
+        }
+
+        // v4.0.2: 跳转到全局搜索的某个匹配项
+        function jumpToGlobalMatch(match, keyword) {
+            // 关闭搜索结果面板
+            document.getElementById('gnosisResultsPanel').classList.remove('show');
+
+            // 1. 查找包含该文书的阶段
+            const allStages = document.querySelectorAll('[id^="stage-content-"]');
+            let targetStage = null;
+
+            for (const stage of allStages) {
+                if (stage.innerHTML.includes(match.noteId)) {
+                    targetStage = stage;
+                    break;
+                }
+            }
+
+            if (!targetStage) {
+                console.warn(`❌ 未找到文书ID: ${match.noteId}`);
+                return;
+            }
+
+            // 2. 滚动到阶段并高亮所有关键词
+            targetStage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            highlightFullTextMatch(keyword, targetStage);
+
+            console.log(`✅ 跳转到全局匹配 #${match.noteTitle} - 位置: ${match.position}`);
+        }
+
+        // v4.0.1: 跳转到指定的Magic Link
+        function jumpToMagicLink(magicLinkText, noteId) {
+            // 关闭搜索结果面板
+            document.getElementById('gnosisResultsPanel').classList.remove('show');
+
+            // 1. 查找包含该文书的阶段
+            const allStages = document.querySelectorAll('[id^="stage-content-"]');
+            let targetStage = null;
+            let targetMagicLink = null;
+
+            for (const stage of allStages) {
+                if (stage.innerHTML.includes(noteId)) {
+                    targetStage = stage;
+
+                    // 2. 在该阶段内查找指定的magic-link
+                    const magicLinks = stage.querySelectorAll('.magic-link');
+                    for (const link of magicLinks) {
+                        if (link.textContent.trim() === magicLinkText) {
+                            targetMagicLink = link;
+                            break;
+                        }
+                    }
+                    break;
+                }
+            }
+
+            // 3. 跳转并高亮
+            if (targetMagicLink) {
+                targetMagicLink.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                highlightMagicLinkPulse(targetMagicLink);
+                console.log(`✅ 跳转到推荐Magic Link: "${magicLinkText}"`);
+            } else {
+                console.warn(`❌ 未找到Magic Link: "${magicLinkText}"`);
+            }
+        }
+
+        // 文件加载
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                try {
+                    currentData = JSON.parse(event.target.result);
+                    loadData(currentData);
+                } catch (error) {
+                    alert('JSON解析失败: ' + error.message);
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        // 加载数据
+        function loadData(data) {
+            // 更新患者信息
+            document.getElementById('patientId').textContent = data.patient_id || '-';
+            document.getElementById('generatedAt').textContent = data.generated_at || '-';
+            document.getElementById('eventCount').textContent = Object.keys(data.event_map || {}).length;
+            document.getElementById('noteCount').textContent = data.clinical_notes?.total_count || 0;
+            document.getElementById('patientInfo').classList.add('show');
+
+            // v4.0: 加载Gnosis搜索索引
+            if (data.meta && data.meta.frontend_search_index) {
+                gnosisSearchIndex = data.meta.frontend_search_index;
+                console.log(`✅ Gnosis搜索索引已加载: ${Object.keys(gnosisSearchIndex).length} 个关键词`);
+            } else {
+                console.warn('⚠️ 未找到frontend_search_index字段');
+            }
+
+            // 渲染临床医师视图
+            renderPhysicianView(data);
+
+            // 渲染消费套餐视图 (v2.2)
+            renderBundlesView(data);
+
+            // 渲染Auditor视图
+            renderAuditorView(data);
+        }
+
+        // v4.0: 14个临床阶段定义 (基于v6.1架构)
+        const CLINICAL_STAGES = [
+            { id: 0, name: "0. 病人入院登记", keywords: ["入院记录", "入院"], icon: "🏥", color: "#3b82f6" },
+            { id: 1, name: "1. 术前评估与检查", keywords: ["术前", "评估", "检查报告", "B超", "彩超", "CT", "MRI", "病理"], icon: "🔍", color: "#8b5cf6" },
+            { id: 2, name: "2. 术前准备", keywords: ["术前准备", "术前讨论", "手术同意"], icon: "📋", color: "#ec4899" },
+            { id: 3, name: "3. 麻醉与手术", keywords: ["手术记录", "麻醉记录", "手术"], icon: "⚕️", color: "#ef4444" },
+            { id: 4, name: "4. 术后即刻监护", keywords: ["术后", "监护", "ICU"], icon: "💊", color: "#f59e0b" },
+            { id: 5, name: "5. 术后早期恢复(第1-3天)", keywords: ["病程记录", "首次病程", "日常病程"], icon: "🌡️", color: "#10b981" },
+            { id: 6, name: "6. 伤口与引流管理", keywords: ["伤口", "引流", "换药"], icon: "🩹", color: "#06b6d4" },
+            { id: 7, name: "7. 并发症监测与处理", keywords: ["并发症", "异常"], icon: "⚠️", color: "#f43f5e" },
+            { id: 8, name: "8. 甲状腺激素替代治疗启动", keywords: ["激素", "优甲乐", "甲状腺素"], icon: "💉", color: "#8b5cf6" },
+            { id: 9, name: "9. 功能康复与营养支持", keywords: ["康复", "营养"], icon: "🍎", color: "#84cc16" },
+            { id: 10, name: "10. 出院准备", keywords: ["出院准备"], icon: "📦", color: "#06b6d4" },
+            { id: 11, name: "11. 出院指导与随访计划", keywords: ["出院记录", "出院小结", "出院"], icon: "🚪", color: "#3b82f6" },
+            { id: 12, name: "12. 术后1个月随访", keywords: ["随访", "复查"], icon: "📅", color: "#a855f7" },
+            { id: 13, name: "13. 术后3-6个月随访", keywords: ["远期随访"], icon: "🔄", color: "#ec4899" }
+        ];
+
+        // 渲染临床医师视图 (v4.0: 分阶段展示 + Magic Links)
+        function renderPhysicianView(data) {
+            const container = document.getElementById('notesContainer');
+            const notes = data.clinical_notes?.all_notes || [];
+
+            if (notes.length === 0) {
+                container.innerHTML = '<div class="empty-state"><div>📄</div><p>无文书数据</p></div>';
+                return;
+            }
+
+            // 将文书分配到各个阶段
+            const stageNotesMap = {};
+            CLINICAL_STAGES.forEach(stage => {
+                stageNotesMap[stage.id] = [];
+            });
+
+            // 文书分类：根据标题关键词匹配阶段
+            notes.forEach(note => {
+                const title = note.title || '';
+                let assigned = false;
+
+                // 从后向前匹配（优先匹配更具体的阶段）
+                for (let i = CLINICAL_STAGES.length - 1; i >= 0; i--) {
+                    const stage = CLINICAL_STAGES[i];
+                    if (stage.keywords.some(kw => title.includes(kw))) {
+                        stageNotesMap[stage.id].push(note);
+                        assigned = true;
+                        break;
+                    }
+                }
+
+                // 未匹配的文书放入"术后早期恢复"（默认阶段）
+                if (!assigned) {
+                    stageNotesMap[5].push(note);
+                }
+            });
+
+            // 计算进度（有文书的阶段数 / 总阶段数）
+            const completedStages = CLINICAL_STAGES.filter(stage => stageNotesMap[stage.id].length > 0).length;
+            const progressPercent = (completedStages / CLINICAL_STAGES.length * 100).toFixed(0);
+
+            // 渲染HTML
+            let html = `
+                <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                    <h3 style="margin: 0 0 10px 0; font-size: 18px;">📊 临床路径进度</h3>
+                    <div style="background: rgba(255,255,255,0.2); border-radius: 8px; height: 24px; overflow: hidden;">
+                        <div style="background: rgba(255,255,255,0.9); height: 100%; width: ${progressPercent}%; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #764ba2; font-weight: bold; transition: width 0.5s;">
+                            ${progressPercent}% (${completedStages}/${CLINICAL_STAGES.length}阶段)
+                        </div>
+                    </div>
+                    <p style="margin: 10px 0 0 0; font-size: 13px; opacity: 0.9;">
+                        已完成 ${completedStages} 个阶段 · 共 ${notes.length} 份文书
+                    </p>
+                </div>
+            `;
+
+            // 渲染各个阶段
+            CLINICAL_STAGES.forEach(stage => {
+                const stageNotes = stageNotesMap[stage.id];
+                const hasNotes = stageNotes.length > 0;
+                const stageStatus = hasNotes ? '✅' : '⏸️';
+
+                html += `
+                    <div style="margin-bottom: 16px; border: 2px solid ${hasNotes ? stage.color : '#e5e7eb'}; border-radius: 8px; overflow: hidden; transition: all 0.3s;">
+                        <div style="background: ${hasNotes ? stage.color : '#f3f4f6'}; color: ${hasNotes ? 'white' : '#6b7280'}; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="toggleStage(${stage.id})">
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <span style="font-size: 20px;">${stage.icon}</span>
+                                <span style="font-weight: bold; font-size: 15px;">${stage.name}</span>
+                                <span style="font-size: 13px; opacity: 0.9;">${stageStatus} ${stageNotes.length} 份文书</span>
+                            </div>
+                            <span id="stage-arrow-${stage.id}" style="font-size: 18px; transition: transform 0.3s;">${hasNotes ? '▼' : '▶'}</span>
+                        </div>
+                        <div id="stage-content-${stage.id}" style="display: ${hasNotes ? 'block' : 'none'}; background: #fafafa;">
+            `;
+
+                // 渲染该阶段的文书
+                stageNotes.forEach(note => {
+                    const sections = note.sections || [];
+                    let sectionsHtml = '';
+
+                    sections.forEach(section => {
+                        const sectionContent = createMagicLinks(section.content || '', data, note.note_id);
+                        sectionsHtml += `
+                            ${section.subtitle ? `<h4 style="color: ${stage.color}; margin-top: 16px; margin-bottom: 8px; font-size: 14px; font-weight: 600;">${section.subtitle}</h4>` : ''}
+                            <div style="margin-bottom: 12px; line-height: 1.8; color: #374151;">${sectionContent}</div>
+                        `;
+                    });
+
+                    html += `
+                        <div style="background: white; margin: 12px; padding: 16px; border-radius: 6px; border-left: 4px solid ${stage.color}; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                                <span style="font-weight: bold; color: ${stage.color}; font-size: 15px;">📄 ${note.title || '未命名文书'}</span>
+                                <span style="font-size: 12px; color: #9ca3af;">${note.note_id} · ${note.section_count || 0}个章节</span>
+                            </div>
+                            <div style="font-size: 13px; color: #6b7280; margin-bottom: 10px;">
+                                ⏰ ${note.event_time || '时间未记录'}
+                            </div>
+                            <div style="font-size: 14px;">${sectionsHtml}</div>
+                        </div>
+                    `;
+                });
+
+                html += `
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        // v4.0: 折叠/展开阶段
+        function toggleStage(stageId) {
+            const content = document.getElementById(`stage-content-${stageId}`);
+            const arrow = document.getElementById(`stage-arrow-${stageId}`);
+
+            if (content.style.display === 'none') {
+                content.style.display = 'block';
+                arrow.textContent = '▼';
+                arrow.style.transform = 'rotate(0deg)';
+            } else {
+                content.style.display = 'none';
+                arrow.textContent = '▶';
+                arrow.style.transform = 'rotate(-90deg)';
+            }
+        }
+
+        // 🔥 核心函数: 创建Magic Links (v3.0.1: 支持双向跳转 - 实体→消费套餐)
+        function createMagicLinks(text, data, noteId) {
+            if (!text || !data) return text;
+
+            let entityTexts = [];
+
+            // v3.0.1优先: 使用NER提取的magic_links + bundle_refs映射
+            if (noteId && data.clinical_notes && data.clinical_notes.all_notes) {
+                const note = data.clinical_notes.all_notes.find(n => n.note_id === noteId);
+                if (note && note.magic_links && note.magic_links.length > 0) {
+                    // 从magic_links中提取实体文本、消费索引、bundle引用
+                    note.magic_links.forEach(link => {
+                        // 通过consumption_indices反查bundle_refs
+                        const bundleRefs = new Set();
+                        if (link.consumption_indices && link.consumption_indices.length > 0) {
+                            link.consumption_indices.forEach(idx => {
+                                const event = data.consumption_timeline?.events?.[idx];
+                                if (event && event.bundle_refs) {
+                                    event.bundle_refs.forEach(ref => bundleRefs.add(ref));
+                                }
+                            });
+                        }
+
+                        entityTexts.push({
+                            text: link.entity_text,
+                            type: link.entity_type,
+                            indices: link.consumption_indices || [],
+                            bundleRefs: Array.from(bundleRefs)  // 🆕 新增bundle_refs
+                        });
+                    });
+                }
+            }
+
+            // v1.0降级: 使用event_map (基于固定清单匹配)
+            if (entityTexts.length === 0) {
+                if (data.event_map && Object.keys(data.event_map).length > 0) {
+                    Object.keys(data.event_map).forEach(eventName => {
+                        entityTexts.push({
+                            text: eventName,
+                            type: 'EVENT',
+                            eventName: eventName
+                        });
+                    });
+                }
+                // 最后降级: consumption_timeline
+                else if (data.consumption_timeline && data.consumption_timeline.events) {
+                    const uniqueNames = new Set();
+                    data.consumption_timeline.events.forEach(event => {
+                        if (event.event_name) uniqueNames.add(event.event_name);
+                    });
+                    Array.from(uniqueNames).forEach(eventName => {
+                        entityTexts.push({
+                            text: eventName,
+                            type: 'EVENT',
+                            eventName: eventName
+                        });
+                    });
+                }
+            }
+
+            if (entityTexts.length === 0) return text;
+
+            // 按长度降序排序(避免短词优先匹配)
+            entityTexts.sort((a, b) => b.text.length - a.text.length);
+
+            let result = text;
+            entityTexts.forEach(entity => {
+                // 转义特殊字符
+                const escapedText = entity.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const regex = new RegExp(escapedText, 'g');
+
+                result = result.replace(regex, match => {
+                    // 🆕 v3.0.1: 优先跳转到消费套餐视图 (如果有bundle_refs)
+                    if (entity.bundleRefs && entity.bundleRefs.length > 0) {
+                        // 🔧 修复: 使用data属性存储JSON
+                        const bundleRefsJson = JSON.stringify(entity.bundleRefs);
+                        const escapedJson = bundleRefsJson.replace(/'/g, '&apos;');
+                        return `<span class="magic-link" data-bundle-refs='${escapedJson}' onclick="jumpToBundleInView(JSON.parse(this.getAttribute('data-bundle-refs')))" title="实体: ${entity.type}\\n跳转到: ${entity.bundleRefs.length}个关联上下文块">${match}</span>`;
+                    }
+                    // v1.1: NER实体 → 点击显示关联的消费项目详情
+                    else if (entity.indices && entity.indices.length > 0) {
+                        const consumptionInfo = entity.indices.map(idx => {
+                            const event = data.consumption_timeline?.events?.[idx];
+                            return event ? event.consumption_item : `费用#${idx}`;
+                        }).join(', ');
+                        const indicesJson = JSON.stringify(entity.indices);
+                        const escapedJson = indicesJson.replace(/'/g, '&apos;');
+                        return `<span class="magic-link" data-indices='${escapedJson}' onclick="showConsumptionDetails(JSON.parse(this.getAttribute('data-indices')))" title="实体: ${entity.type}\\n关联消费: ${consumptionInfo}">${match}</span>`;
+                    }
+                    // v1.0降级: event_map键 → 点击显示四源分析
+                    else if (entity.eventName && data.event_map && data.event_map[entity.eventName]) {
+                        return `<span class="magic-link" onclick="showEventAnalysis('${entity.eventName.replace(/'/g, "\\'")}')" title="点击查看四源分析">${match}</span>`;
+                    }
+                    // 最后降级: 跳转到Auditor视图
+                    else if (entity.eventName) {
+                        return `<span class="magic-link" onclick="switchView('auditor'); highlightEvent('${entity.eventName.replace(/'/g, "\\'")}')" title="点击跳转到消费记录">${match}</span>`;
+                    }
+                    return match;
+                });
+            });
+
+            return result;
+        }
+
+        // 辅助函数: 在Auditor视图中高亮事件
+        function highlightEvent(eventName) {
+            setTimeout(() => {
+                const rows = document.querySelectorAll('.timeline-table tbody tr');
+                rows.forEach(row => {
+                    const nameCell = row.querySelector('td:nth-child(3)');
+                    if (nameCell && nameCell.textContent.includes(eventName)) {
+                        row.style.backgroundColor = '#fef3c7';
+                        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                });
+            }, 100);
+        }
+
+        // 双向跳转: 从Auditor视图的消费项目→临床医师视图的实体文本
+        function jumpToEntityInNotes(entityRefs) {
+            if (!entityRefs || entityRefs.length === 0) {
+                alert('该消费项目暂无关联的文书实体');
+                return;
+            }
+
+            // 切换到临床医师视图
+            switchView('physician');
+
+            // 等待视图切换完成后高亮实体
+            setTimeout(() => {
+                // 移除之前的高亮
+                document.querySelectorAll('.magic-link-highlight').forEach(el => {
+                    el.classList.remove('magic-link-highlight');
+                });
+
+                // 高亮所有关联的实体文本
+                let highlightCount = 0;
+                entityRefs.forEach(entityText => {
+                    // 找到所有包含该实体文本的magic-link
+                    const magicLinks = document.querySelectorAll('.magic-link');
+                    magicLinks.forEach(link => {
+                        if (link.textContent.trim() === entityText) {
+                            link.classList.add('magic-link-highlight');
+                            highlightCount++;
+
+                            // 滚动到第一个匹配的实体
+                            if (highlightCount === 1) {
+                                link.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            }
+                        }
+                    });
+                });
+
+                if (highlightCount === 0) {
+                    alert(`未在文书中找到实体: ${entityRefs.join(', ')}\n\n提示: 实体可能在其他文书卡片中`);
+                } else {
+                    // 3秒后移除高亮
+                    setTimeout(() => {
+                        document.querySelectorAll('.magic-link-highlight').forEach(el => {
+                            el.classList.remove('magic-link-highlight');
+                        });
+                    }, 3000);
+                }
+            }, 300);
+        }
+
+        // 渲染消费套餐视图 (v2.2 - 上下文驱动)
+        function renderBundlesView(data) {
+            const container = document.getElementById('bundlesContainer');
+            const contextBundles = data.context_bundles;
+
+            // 检查是否有上下文消费束数据
+            if (!contextBundles || contextBundles.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div>📦</div>
+                        <p>此文件不包含上下文消费束数据</p>
+                        <small>请使用 v2.2 或更高版本生成的 JSON 文件</small>
+                    </div>
+                `;
+                return;
+            }
+
+            // 计算总览统计
+            const totalContexts = contextBundles.length;
+            const totalItems = contextBundles.reduce((sum, ctx) => sum + ctx.item_count, 0);
+            const totalAmount = contextBundles.reduce((sum, ctx) => sum + ctx.total_amount, 0);
+            const totalEntities = contextBundles.reduce((sum, ctx) => sum + ctx.entities.length, 0);
+
+            // 构建HTML
+            let html = `
+                <!-- 总览 -->
+                <div class="bundles-summary">
+                    <h2>📦 上下文消费束总览</h2>
+                    <div class="summary-stats">
+                        <div class="stat-item">
+                            <div class="label">上下文块数</div>
+                            <div class="value">${totalContexts}</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="label">关联实体数</div>
+                            <div class="value">${totalEntities}</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="label">消费项目数</div>
+                            <div class="value">${totalItems}</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="label">总金额</div>
+                            <div class="value">¥${totalAmount.toFixed(2)}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 上下文块列表 -->
+                <div class="context-bundles-list">
+            `;
+
+            // 渲染每个上下文块
+            contextBundles.forEach((context, index) => {
+                const noteTitle = context.note_title || '未知文书';
+                const sectionSubtitle = context.section_subtitle || '';
+                const highlightedContext = context.highlighted_context || context.context_text || '';
+                const items = context.consumption_bundle || [];
+                const totalAmount = context.total_amount || 0;
+                const itemCount = context.item_count || 0;
+                const entities = context.entities || [];
+
+                // 实体类型统计
+                const entityTypes = {};
+                entities.forEach(e => {
+                    entityTypes[e.type] = (entityTypes[e.type] || 0) + 1;
+                });
+
+                const entityTypeLabels = Object.entries(entityTypes)
+                    .map(([type, count]) => {
+                        const typeNames = {
+                            'PROCEDURE': '操作',
+                            'TEST': '检查',
+                            'MEDICATION': '药物',
+                            'ANATOMY': '解剖',
+                            'DIAGNOSIS': '诊断'
+                        };
+                        return `${typeNames[type] || type}×${count}`;
+                    })
+                    .join(', ');
+
+                html += `
+                    <div class="context-card" id="${context.context_id}" data-bundle-id="${context.context_id}">
+                        <!-- 上下文头部 -->
+                        <div class="context-header">
+                            <div class="context-title">
+                                📄 ${noteTitle}${sectionSubtitle ? ' > ' + sectionSubtitle : ''}
+                            </div>
+                            <div class="context-meta">
+                                ${entityTypeLabels}
+                            </div>
+                        </div>
+
+                        <!-- 上下文正文（带实体高亮） -->
+                        <div class="context-body">
+                            <div class="context-text">
+                                ${highlightedContext}
+                            </div>
+                        </div>
+
+                        <!-- 关联的消费束 -->
+                        <div class="bundle-section">
+                            <div class="bundle-section-title">
+                                💰 关联消费项目
+                                <span class="bundle-total">(${itemCount} 项, ¥${totalAmount.toFixed(2)})</span>
+                            </div>
+                            <ul class="consumption-items">
+                `;
+
+                // 渲染消费项目
+                items.forEach((item, itemIndex) => {
+                    html += `
+                        <li class="consumption-item">
+                            <div class="consumption-item-info">
+                                <div class="consumption-item-name">${itemIndex + 1}. ${item.item_name || '未知项目'}</div>
+                                <span class="consumption-item-category">${item.category || '未分类'}</span>
+                            </div>
+                            <div class="consumption-item-amount">¥${(item.amount || 0).toFixed(2)}</div>
+                        </li>
+                    `;
+                });
+
+                html += `
+                            </ul>
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += `</div>`;
+
+            container.innerHTML = html;
+        }
+
+        // 切换套餐展开/折叠
+        function toggleBundle(index) {
+            const bundleBody = document.getElementById(`bundle-${index}`);
+            if (bundleBody) {
+                bundleBody.classList.toggle('show');
+            }
+        }
+
+        // 渲染Auditor视图 (消费时间树)
+        function renderAuditorView(data) {
+            const container = document.getElementById('timelineContainer');
+            const timeline = data.consumption_timeline;
+
+            if (!timeline || !timeline.events || timeline.events.length === 0) {
+                container.innerHTML = '<div class="empty-state"><div>⏱️</div><p>无消费数据</p></div>';
+                return;
+            }
+
+            const events = timeline.events;
+            const totalAmount = timeline.total_amount || 0;
+            const totalCount = timeline.total_count || 0;
+
+            let html = `
+                <div style="margin-bottom: 20px; padding: 15px; background: #f0f9ff; border-left: 4px solid #667eea; border-radius: 4px;">
+                    <h3 style="margin: 0 0 10px 0; color: #667eea;">📊 消费时间树总览</h3>
+                    <div style="font-size: 14px; color: #333;">
+                        <strong>总事件数:</strong> ${totalCount} 项 |
+                        <strong>总金额:</strong> ¥${totalAmount.toFixed(2)}
+                    </div>
+                </div>
+                <table class="timeline-table">
+                    <thead>
+                        <tr>
+                            <th>序号</th>
+                            <th>时间</th>
+                            <th>消费项目</th>
+                            <th>类别</th>
+                            <th>数量</th>
+                            <th>单价</th>
+                            <th>金额</th>
+                            <th>科室</th>
+                            <th>医生</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            events.forEach((event, idx) => {
+                // 类别颜色
+                const categoryColors = {
+                    '检验': '#3b82f6',
+                    '药品/输液': '#10b981',
+                    '操作/治疗': '#f59e0b',
+                    '麻醉/监护': '#ef4444',
+                    '其他': '#6b7280'
+                };
+                const categoryColor = categoryColors[event.category] || categoryColors['其他'];
+
+                // 双向跳转：优先使用bundle_refs（跳转到消费套餐视图），其次使用entity_refs（跳转到临床医师视图）
+                const hasBundleRefs = event.bundle_refs && event.bundle_refs.length > 0;
+                const hasEntityRefs = event.entity_refs && event.entity_refs.length > 0;
+
+                let consumptionItemHtml;
+                if (hasBundleRefs) {
+                    // v3.0.1: 跳转到消费套餐视图的关联上下文块
+                    // 🔧 修复: 使用data属性存储JSON，避免HTML实体编码问题
+                    const bundleRefsJson = JSON.stringify(event.bundle_refs);
+                    consumptionItemHtml = `<span class="event-name-link" data-bundle-refs='${bundleRefsJson}' onclick="jumpToBundleInView(JSON.parse(this.getAttribute('data-bundle-refs')))" title="点击跳转到消费套餐视图 (${event.bundle_refs.length}个关联上下文)">${event.consumption_item || event.event_name}</span>`;
+                } else if (hasEntityRefs) {
+                    // v1.1: 跳转到临床医师视图的关联实体
+                    // 🔧 修复: 使用data属性存储JSON，避免HTML实体编码问题
+                    const entityRefsJson = JSON.stringify(event.entity_refs);
+                    consumptionItemHtml = `<span class="event-name-link" data-entity-refs='${entityRefsJson}' onclick="jumpToEntityInNotes(JSON.parse(this.getAttribute('data-entity-refs')))" title="点击跳转到关联文书 (${event.entity_refs.length}个实体)">${event.consumption_item || event.event_name}</span>`;
+                } else {
+                    consumptionItemHtml = event.consumption_item || event.event_name;
+                }
+
+                html += `
+                    <tr>
+                        <td style="text-align: center; color: #999;">${idx + 1}</td>
+                        <td style="font-size: 12px;">${event.event_time || '-'}</td>
+                        <td>
+                            ${consumptionItemHtml}
+                        </td>
+                        <td>
+                            <span style="display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; background: ${categoryColor}22; color: ${categoryColor}; border: 1px solid ${categoryColor};">
+                                ${event.category}
+                            </span>
+                        </td>
+                        <td style="text-align: right;">${event.quantity}</td>
+                        <td style="text-align: right;">¥${event.unit_price.toFixed(2)}</td>
+                        <td style="text-align: right; font-weight: bold; color: #2563eb;">¥${event.amount.toFixed(2)}</td>
+                        <td style="font-size: 12px;">${event.department || '-'}</td>
+                        <td style="font-size: 12px;">${event.doctor || '-'}</td>
+                    </tr>
+                `;
+            });
+
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        // 尝试显示事件分析 (如果event_map中不存在,给出提示)
+        function tryShowEventAnalysis(eventName) {
+            if (!currentData || !currentData.event_map) {
+                alert('暂无事件地图数据');
+                return;
+            }
+
+            const event = currentData.event_map[eventName];
+            if (!event) {
+                // 如果event_map中没有,尝试模糊匹配
+                const similarEvents = Object.keys(currentData.event_map).filter(name =>
+                    name.includes(eventName) || eventName.includes(name)
+                );
+
+                if (similarEvents.length > 0) {
+                    const message = `未找到完全匹配的事件 "${eventName}"\n\n相似事件:\n${similarEvents.slice(0, 5).join('\n')}`;
+                    alert(message);
+                } else {
+                    alert(`暂无 "${eventName}" 的四源分析数据\n\n提示: 此项目可能未在标准清单中，或尚未匹配到相关数据。`);
+                }
+                return;
+            }
+
+            showEventAnalysis(eventName);
+        }
+
+        // 显示NER实体关联的消费项目 (v1.1新增)
+        function showConsumptionDetails(consumptionIndices) {
+            if (!currentData || !currentData.consumption_timeline) return;
+
+            const events = currentData.consumption_timeline.events;
+            const relatedEvents = consumptionIndices.map(idx => events[idx]).filter(e => e);
+
+            if (relatedEvents.length === 0) {
+                alert('未找到关联的消费项目');
+                return;
+            }
+
+            // 更新模态框标题
+            document.getElementById('modalTitle').textContent = `💊 关联的消费项目 (${relatedEvents.length}项)`;
+
+            // 构建模态框内容
+            let html = `
+                <div class="source-section">
+                    <div class="source-title">📋 消费明细</div>
+                    <div class="source-content">
+                        <table style="width: 100%; border-collapse: collapse;">
+                            <thead>
+                                <tr style="background: #f3f4f6; border-bottom: 2px solid #e5e7eb;">
+                                    <th style="padding: 8px; text-align: left;">时间</th>
+                                    <th style="padding: 8px; text-align: left;">项目名称</th>
+                                    <th style="padding: 8px; text-align: left;">类别</th>
+                                    <th style="padding: 8px; text-align: right;">数量</th>
+                                    <th style="padding: 8px; text-align: right;">单价</th>
+                                    <th style="padding: 8px; text-align: right;">金额</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+            `;
+
+            relatedEvents.forEach(event => {
+                const categoryColors = {
+                    '检验': '#3b82f6',
+                    '药品': '#10b981',
+                    '操作': '#f59e0b',
+                    '麻醉': '#ef4444',
+                    '其他': '#6b7280'
+                };
+                const color = categoryColors[event.category] || categoryColors['其他'];
+
+                html += `
+                    <tr style="border-bottom: 1px solid #e5e7eb;">
+                        <td style="padding: 8px; font-size: 12px;">${event.event_time || '-'}</td>
+                        <td style="padding: 8px;">${event.consumption_item || '-'}</td>
+                        <td style="padding: 8px;">
+                            <span style="background: ${color}; color: white; padding: 2px 8px; border-radius: 4px; font-size: 12px;">
+                                ${event.category || '其他'}
+                            </span>
+                        </td>
+                        <td style="padding: 8px; text-align: right;">${event.quantity || '-'}</td>
+                        <td style="padding: 8px; text-align: right;">${event.unit_price ? '¥' + event.unit_price.toFixed(2) : '-'}</td>
+                        <td style="padding: 8px; text-align: right; font-weight: bold;">¥${event.amount ? event.amount.toFixed(2) : '0.00'}</td>
+                    </tr>
+                `;
+            });
+
+            const totalAmount = relatedEvents.reduce((sum, e) => sum + (e.amount || 0), 0);
+
+            html += `
+                            </tbody>
+                            <tfoot>
+                                <tr style="background: #f9fafb; font-weight: bold;">
+                                    <td colspan="5" style="padding: 8px; text-align: right;">合计:</td>
+                                    <td style="padding: 8px; text-align: right; color: #ef4444;">¥${totalAmount.toFixed(2)}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('modalBody').innerHTML = html;
+            document.getElementById('analysisModal').style.display = 'flex';
+            // 同时也添加show类以保证一致性
+            document.getElementById('analysisModal').classList.add('show');
+        }
+
+        // 显示事件分析 (四源数据模态框)
+        function showEventAnalysis(eventName) {
+            if (!currentData || !currentData.event_map) return;
+
+            const event = currentData.event_map[eventName];
+            if (!event) {
+                alert('未找到事件数据: ' + eventName);
+                return;
+            }
+
+            // 更新模态框标题
+            document.getElementById('modalTitle').textContent = `📋 ${eventName} - 四源分析`;
+
+            // 构建模态框内容
+            let html = '';
+
+            // AI Summary
+            html += `
+                <div class="source-section">
+                    <div class="source-title">🤖 AI综合推理</div>
+                    <div class="source-content">
+                        ${event.ai_summary || '暂无AI推理'}
+                    </div>
+                </div>
+            `;
+
+            // Source 1: 指南要求
+            html += `
+                <div class="source-section">
+                    <div class="source-title">📚 Source 1: 指南要求</div>
+                    <div class="source-content">
+            `;
+            const guidelines = event.source_1_guideline || [];
+            if (guidelines.length === 0) {
+                html += '<p style="color: #999;">暂无相关指南要求</p>';
+            } else {
+                guidelines.forEach(g => {
+                    html += `
+                        <div class="guideline-item">
+                            <strong>ID:</strong> ${g.id}<br>
+                            <strong>内容:</strong> ${g.content}<br>
+                            <strong>必需性:</strong> ${g.necessity} |
+                            <strong>证据等级:</strong> ${g.evidence_level}
+                        </div>
+                    `;
+                });
+            }
+            html += '</div></div>';
+
+            // Source 2: 标准清单
+            html += `
+                <div class="source-section">
+                    <div class="source-title">📋 Source 2: 标准清单</div>
+                    <div class="source-content">
+            `;
+            const standard = event.source_2_standard || {};
+            const statusClass = standard.status === '已完成' ? 'status-completed' :
+                               standard.status === '缺失' ? 'status-missing' : 'status-extra';
+            html += `
+                <p><strong>项目名称:</strong> ${standard.item_name || '-'}</p>
+                <p><strong>必要性:</strong> ${standard.necessity || '-'}</p>
+                <p><strong>类别:</strong> ${standard.category || '-'}</p>
+                <p><strong>状态:</strong> <span class="standard-status ${statusClass}">${standard.status || '-'}</span></p>
+            `;
+            html += '</div></div>';
+
+            // Source 3: 实际费用
+            html += `
+                <div class="source-section">
+                    <div class="source-title">💰 Source 3: 实际费用</div>
+                    <div class="source-content">
+            `;
+            const fees = event.source_3_actual_fees || [];
+            if (fees.length === 0) {
+                html += '<p style="color: #999;">暂无费用记录</p>';
+            } else {
+                fees.forEach(fee => {
+                    html += `
+                        <div class="fee-item">
+                            <strong>项目:</strong> ${fee.name || fee.item_name}<br>
+                            <strong>金额:</strong> ¥${(fee.amount || 0).toFixed(2)} |
+                            <strong>时间:</strong> ${fee.time || fee.fee_time || '-'}<br>
+                            <strong>追溯:</strong> <code style="font-size: 11px; color: #666;">${fee.fee_index || '-'}</code>
+                        </div>
+                    `;
+                });
+            }
+            html += '</div></div>';
+
+            // Source 4: 文书证据
+            html += `
+                <div class="source-section">
+                    <div class="source-title">📄 Source 4: 文书证据</div>
+                    <div class="source-content">
+            `;
+            const evidences = event.source_4_note_evidence || [];
+            if (evidences.length === 0) {
+                html += '<p style="color: #999;">暂无文书证据</p>';
+            } else {
+                evidences.forEach(ev => {
+                    html += `
+                        <div class="evidence-item">
+                            <strong>内容:</strong> ${ev.content?.substring(0, 200)}...<br>
+                            <strong>相似度:</strong> ${(ev.similarity * 100).toFixed(1)}% |
+                            <strong>来源:</strong> ${ev.source || ev.note_id || '-'}
+                        </div>
+                    `;
+                });
+            }
+            html += '</div></div>';
+
+            document.getElementById('modalBody').innerHTML = html;
+            document.getElementById('analysisModal').classList.add('show');
+
+            // 阻止滚动穿透
+            event.preventDefault();
+        }
+
+        // 关闭模态框
+        function closeModal() {
+            const modal = document.getElementById('analysisModal');
+            modal.classList.remove('show');
+            modal.style.display = 'none';  // 同时重置display属性
+        }
+
+        // 点击模态框外部关闭
+        document.getElementById('analysisModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeModal();
+            }
+        });
+
+        // 视图切换（改进：支持代码调用）
+        function switchView(viewName) {
+            // 更新tab状态
+            document.querySelectorAll('.view-tab').forEach(t => {
+                if (t.dataset.view === viewName) {
+                    t.classList.add('active');
+                } else {
+                    t.classList.remove('active');
+                }
+            });
+
+            // 切换视图
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            const targetView = document.getElementById(viewName + 'View');
+            if (targetView) {
+                targetView.classList.add('active');
+            }
+        }
+
+        // v3.0.1 新增：从Auditor视图跳转到消费套餐视图并定位到特定bundle
+        function jumpToBundleInView(bundleRefs) {
+            if (!bundleRefs || bundleRefs.length === 0) {
+                alert('该消费项目暂无关联的上下文块');
+                return;
+            }
+
+            // 切换到消费套餐视图
+            switchView('bundles');
+
+            // 等待视图切换完成后滚动并高亮bundle
+            setTimeout(() => {
+                // 移除之前的高亮
+                document.querySelectorAll('.context-card-highlight').forEach(el => {
+                    el.classList.remove('context-card-highlight');
+                });
+
+                // 定位到第一个关联的bundle
+                const firstBundleId = bundleRefs[0];
+                const targetBundle = document.querySelector(`[data-bundle-id="${firstBundleId}"]`);
+
+                if (targetBundle) {
+                    // 高亮所有关联的bundles
+                    bundleRefs.forEach(bundleId => {
+                        const bundleElement = document.querySelector(`[data-bundle-id="${bundleId}"]`);
+                        if (bundleElement) {
+                            bundleElement.classList.add('context-card-highlight');
+                        }
+                    });
+
+                    // 滚动到第一个bundle
+                    targetBundle.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center'
+                    });
+
+                    // 3秒后移除高亮
+                    setTimeout(() => {
+                        document.querySelectorAll('.context-card-highlight').forEach(el => {
+                            el.classList.remove('context-card-highlight');
+                        });
+                    }, 3000);
+                } else {
+                    alert(`未找到上下文块: ${firstBundleId}\n\n提示: 请确保已加载包含context_bundles的v2.2或更高版本JSON文件`);
+                }
+            }, 300);
+        }
+
+        // 视图切换
+        document.querySelectorAll('.view-tab').forEach(tab => {
+            tab.addEventListener('click', function() {
+                const viewName = this.dataset.view;
+                switchView(viewName);
+            });
+        });
+
+        // v4.0: 页面加载完成后初始化Gnosis搜索
+        document.addEventListener('DOMContentLoaded', function() {
+            initGnosisSearch();
+            console.log('✅ Gnosis知识图谱搜索已初始化');
+        });
+    </script>
+</body>
+</html>

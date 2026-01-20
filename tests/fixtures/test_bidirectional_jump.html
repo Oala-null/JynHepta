@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>双向跳转功能测试</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 2px solid #ddd; border-radius: 8px; }
+        .test-section h3 { color: #667eea; }
+        .magic-link { color: #667eea; text-decoration: underline; cursor: pointer; font-weight: bold; }
+        .magic-link:hover { background: #fff3cd; }
+        .event-name-link { color: #667eea; cursor: pointer; text-decoration: underline; }
+        .event-name-link:hover { color: #764ba2; font-weight: bold; }
+        .result { margin: 10px 0; padding: 10px; background: #f0f9ff; border-left: 4px solid #667eea; }
+        .success { background: #d4edda; border-left-color: #28a745; }
+        .error { background: #f8d7da; border-left-color: #dc3545; }
+    </style>
+</head>
+<body>
+    <h1>🧪 JynHepta 双向跳转功能测试</h1>
+    <p>这个页面用于测试修复后的双向跳转功能</p>
+
+    <!-- 测试1: Auditor视图 → 消费套餐视图 (bundle_refs) -->
+    <div class="test-section">
+        <h3>测试1: Auditor视图 → 消费套餐视图 (bundle_refs)</h3>
+        <p>点击下面的链接应该调用 jumpToBundleInView(["ctx_0"])</p>
+
+        <div style="margin: 10px 0;">
+            <span class="event-name-link"
+                  data-bundle-refs='["ctx_0"]'
+                  onclick="jumpToBundleInView(JSON.parse(this.getAttribute('data-bundle-refs')))"
+                  title="点击跳转到消费套餐视图 (1个关联上下文)">
+                甲状腺癌根治术
+            </span>
+        </div>
+        <div id="result1" class="result"></div>
+    </div>
+
+    <!-- 测试2: Auditor视图 → 临床医师视图 (entity_refs) -->
+    <div class="test-section">
+        <h3>测试2: Auditor视图 → 临床医师视图 (entity_refs)</h3>
+        <p>点击下面的链接应该调用 jumpToEntityInNotes(["丙泊酚"])</p>
+
+        <div style="margin: 10px 0;">
+            <span class="event-name-link"
+                  data-entity-refs='["丙泊酚"]'
+                  onclick="jumpToEntityInNotes(JSON.parse(this.getAttribute('data-entity-refs')))"
+                  title="点击跳转到关联文书 (1个实体)">
+                丙泊酚
+            </span>
+        </div>
+        <div id="result2" class="result"></div>
+    </div>
+
+    <!-- 测试3: 临床医师视图 → 消费套餐视图 (magic link) -->
+    <div class="test-section">
+        <h3>测试3: 临床医师视图 → 消费套餐视图 (magic link)</h3>
+        <p>点击下面的实体应该调用 jumpToBundleInView(["ctx_0"])</p>
+
+        <div style="margin: 10px 0;">
+            患者行<span class="magic-link"
+                       data-bundle-refs='["ctx_0"]'
+                       onclick="jumpToBundleInView(JSON.parse(this.getAttribute('data-bundle-refs')))"
+                       title="实体: PROCEDURE\n跳转到: 1个关联上下文块">甲状腺癌根治术</span>，术中使用超声刀。
+        </div>
+        <div id="result3" class="result"></div>
+    </div>
+
+    <!-- 测试4: 临床医师视图 → 消费详情弹窗 (indices) -->
+    <div class="test-section">
+        <h3>测试4: 临床医师视图 → 消费详情弹窗 (indices)</h3>
+        <p>点击下面的实体应该调用 showConsumptionDetails([0])</p>
+
+        <div style="margin: 10px 0;">
+            患者使用<span class="magic-link"
+                         data-indices='[3]'
+                         onclick="showConsumptionDetails(JSON.parse(this.getAttribute('data-indices')))"
+                         title="实体: MEDICATION\n关联消费: 丙泊酚">丙泊酚</span>进行麻醉。
+        </div>
+        <div id="result4" class="result"></div>
+    </div>
+
+    <script>
+        // 模拟跳转函数（在实际页面中这些函数已存在）
+        function jumpToBundleInView(bundleRefs) {
+            const result = document.getElementById('result1') || document.getElementById('result3');
+            if (result) {
+                result.className = 'result success';
+                result.innerHTML = `
+                    ✅ <strong>成功调用 jumpToBundleInView()</strong><br>
+                    参数: ${JSON.stringify(bundleRefs)}<br>
+                    参数类型: ${Array.isArray(bundleRefs) ? 'Array' : typeof bundleRefs}<br>
+                    预期操作: 切换到消费套餐视图并高亮 ${bundleRefs.join(', ')}
+                `;
+            }
+            console.log('✅ jumpToBundleInView called with:', bundleRefs);
+        }
+
+        function jumpToEntityInNotes(entityRefs) {
+            const result = document.getElementById('result2');
+            if (result) {
+                result.className = 'result success';
+                result.innerHTML = `
+                    ✅ <strong>成功调用 jumpToEntityInNotes()</strong><br>
+                    参数: ${JSON.stringify(entityRefs)}<br>
+                    参数类型: ${Array.isArray(entityRefs) ? 'Array' : typeof entityRefs}<br>
+                    预期操作: 切换到临床医师视图并高亮 ${entityRefs.join(', ')}
+                `;
+            }
+            console.log('✅ jumpToEntityInNotes called with:', entityRefs);
+        }
+
+        function showConsumptionDetails(indices) {
+            const result = document.getElementById('result4');
+            if (result) {
+                result.className = 'result success';
+                result.innerHTML = `
+                    ✅ <strong>成功调用 showConsumptionDetails()</strong><br>
+                    参数: ${JSON.stringify(indices)}<br>
+                    参数类型: ${Array.isArray(indices) ? 'Array' : typeof indices}<br>
+                    预期操作: 显示消费详情弹窗，包含费用索引 ${indices.join(', ')}
+                `;
+            }
+            console.log('✅ showConsumptionDetails called with:', indices);
+        }
+
+        // 监听所有错误
+        window.addEventListener('error', function(e) {
+            console.error('❌ JavaScript错误:', e.message, e.filename, e.lineno);
+            alert('❌ 发生错误: ' + e.message);
+        });
+
+        // 页面加载完成提示
+        window.addEventListener('load', function() {
+            console.log('✅ 测试页面加载完成，请点击各个链接测试功能');
+        });
+    </script>
+</body>
+</html>

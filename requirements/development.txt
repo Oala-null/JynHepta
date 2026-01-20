@@ -1,0 +1,189 @@
+# ============================================================================
+# JynHepta 开发环境依赖
+#
+# 安装命令: pip install -r requirements/development.txt
+# 注意：开发环境包含测试、代码检查等工具
+# ============================================================================
+
+# 基础依赖
+-r base.txt
+
+# ======================================
+# 代码质量与格式化
+# ======================================
+
+# 代码检查
+flake8>=6.1.0
+flake8-docstrings>=1.7.0
+
+# 类型检查
+mypy>=1.7.0
+types-requests>=2.31.0
+types-pyyaml>=6.0.0
+types-redis>=4.6.0
+
+# 代码格式化
+black>=23.11.0
+isort>=5.12.0
+
+# 导入排序 (替代isort)
+# reorder-python-imports>=3.12.0
+
+# ======================================
+# 测试相关
+# ======================================
+
+# 测试框架
+pytest>=7.4.0
+pytest-asyncio>=0.21.0
+pytest-cov>=4.1.0
+pytest-mock>=3.12.0
+pytest-xdist>=3.3.0  # 并行测试
+pytest-timeout>=2.2.0
+
+# 测试数据生成
+faker>=20.1.0
+factory-boy>=3.3.0
+
+# 覆盖率
+# pytest-cov 已包含
+# coverage>=7.3.0
+
+# 快照测试
+syrupy>=4.6.0
+
+# ======================================
+# 文档生成
+# ======================================
+
+# Sphinx文档
+sphinx>=7.2.0
+sphinx-rtd-theme>=2.0.0
+sphinx-autodoc-typehints>=1.25.0
+
+# API文档
+# Swagger/OpenAPI 已由 FastAPI 提供
+
+# Markdown文档
+mkdocs>=1.5.0
+mkdocs-material>=9.4.0
+
+# ======================================
+# 调试工具
+# ======================================
+
+# 调试器
+ipdb>=0.13.0
+pdbpp>=0.10.0
+
+# 内存调试
+# pympler>=0.9 (已在base中)
+memory-profiler>=0.60.0
+
+# 性能分析
+line-profiler>=4.1.0
+py-spy>=0.3.0
+
+# ======================================
+# Jupyter 开发环境
+# ======================================
+
+jupyter>=1.0.0
+notebook>=7.0.0
+ipykernel>=6.26.0
+ipywidgets>=8.1.0
+
+# JupyterLab插件
+jupyterlab>=4.0.0
+
+# IPython增强
+ipython>=8.17.0
+autopep8>=2.0.0
+
+# ======================================
+# 代码分析
+# ======================================
+
+# 复杂度检查
+radon>=6.0.0
+xenon>=0.9.0
+
+# 安全扫描
+bandit>=1.7.5
+safety>=2.10.0
+
+# 死代码检测
+vulture>=2.10.0
+
+# ======================================
+# Git钩子
+# ======================================
+
+pre-commit>=3.5.0
+
+# ======================================
+# 环境管理
+# ======================================
+
+# 虚拟环境管理
+virtualenv>=20.24.0
+pipenv>=2023.10.0
+
+# ======================================
+# 其他开发工具
+# ======================================
+
+# 重新加载
+watchdog>=3.0.0
+
+# 更好的print
+rich>=13.6.0
+
+# HTTPie - API测试
+curlhttpie
+
+# ======================================
+# .pre-commit-config.yaml 示例配置
+# ======================================
+# 建议在项目根目录创建 .pre-commit-config.yaml:
+#
+# repos:
+#   - repo: https://github.com/pre-commit/pre-commit-hooks
+#     rev: v4.5.0
+#     hooks:
+#       - id: trailing-whitespace
+#       - id: end-of-file-fixer
+#       - id: check-yaml
+#       - id: check-added-large-files
+#
+#   - repo: https://github.com/psf/black
+#     rev: 23.11.0
+#     hooks:
+#       - id: black
+#         language_version: python3.9
+#
+#   - repo: https://github.com/pycqa/isort
+#     rev: 5.12.0
+#     hooks:
+#       - id: isort
+#
+#   - repo: https://github.com/pycqa/flake8
+#     rev: 6.1.0
+#     hooks:
+#       - id: flake8
+#
+#   - repo: https://github.com/pre-commit/mirrors-mypy
+#     rev: v1.7.0
+#     hooks:
+#       - id: mypy
+#         additional_dependencies: [types-all]
+
+# ======================================
+# 安装后配置
+# ======================================
+# 安装完成后，建议配置pre-commit:
+# pre-commit install
+# pre-commit run --all-files
+
+# 生成requirements/frozen.txt:
+# pip freeze > requirements/frozen.txt

@@ -1,0 +1,48 @@
+# Gnosis 项目 .gitignore
+
+# 数据目录 (包含患者隐私数据)
+data/
+*.json
+*.csv
+
+# 输出文件 (自动生成)
+output/
+*.html
+*.graphml
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+*-checkpoint.ipynb
+
+# 环境
+.env
+.venv
+env/
+venv/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 日志
+*.log
+
+# 临时文件
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db

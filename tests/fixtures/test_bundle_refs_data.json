@@ -1,0 +1,126 @@
+{
+  "project_name": "JynHepta",
+  "project_version": "v3.0.1 (Bundle Refs Test)",
+  "patient_id": "TEST001",
+  "generated_at": "2025-12-05T10:00:00",
+  "clinical_notes": {
+    "total_count": 2,
+    "all_notes": [
+      {
+        "note_id": "N001",
+        "title": "手术记录",
+        "event_time": "2025-12-05 08:00:00",
+        "sections": [
+          {
+            "subtitle": "手术过程",
+            "content": "患者行甲状腺癌根治术，术中使用超声刀进行组织分离。"
+          }
+        ]
+      },
+      {
+        "note_id": "N002",
+        "title": "麻醉记录",
+        "event_time": "2025-12-05 07:45:00",
+        "sections": [
+          {
+            "subtitle": "麻醉用药",
+            "content": "静脉注射丙泊酚进行全身麻醉诱导。"
+          }
+        ]
+      }
+    ]
+  },
+  "context_bundles": [
+    {
+      "context_id": "ctx_0",
+      "note_title": "手术记录",
+      "section_subtitle": "手术过程",
+      "context_text": "患者行甲状腺癌根治术，术中使用超声刀进行组织分离。",
+      "highlighted_context": "患者行<span class=\"entity-procedure\">甲状腺癌根治术</span>，术中使用<span class=\"entity-procedure\">超声刀</span>进行组织分离。",
+      "entities": [
+        {"text": "甲状腺癌根治术", "type": "PROCEDURE", "start": 3, "end": 10},
+        {"text": "超声刀", "type": "PROCEDURE", "start": 17, "end": 20}
+      ],
+      "consumption_bundle": [
+        {"item_name": "甲状腺癌根治术", "amount": 4232.0, "category": "手术/治疗费", "fee_index": 0},
+        {"item_name": "超声刀", "amount": 3500.0, "category": "其他", "fee_index": 1}
+      ],
+      "total_amount": 7732.0,
+      "item_count": 2
+    },
+    {
+      "context_id": "ctx_1",
+      "note_title": "麻醉记录",
+      "section_subtitle": "麻醉用药",
+      "context_text": "静脉注射丙泊酚进行全身麻醉诱导。",
+      "highlighted_context": "静脉注射<span class=\"entity-medication\">丙泊酚</span>进行全身麻醉诱导。",
+      "entities": [
+        {"text": "丙泊酚", "type": "MEDICATION", "start": 4, "end": 7}
+      ],
+      "consumption_bundle": [
+        {"item_name": "丙泊酚", "amount": 150.0, "category": "药品/输液", "fee_index": 3}
+      ],
+      "total_amount": 150.0,
+      "item_count": 1
+    }
+  ],
+  "consumption_timeline": {
+    "total_count": 4,
+    "total_amount": 8682.0,
+    "events": [
+      {
+        "fee_index": 0,
+        "event_time": "2025-12-05 08:30:00",
+        "consumption_item": "甲状腺癌根治术",
+        "category": "手术/治疗费",
+        "amount": 4232.0,
+        "quantity": 1,
+        "unit_price": 4232.0,
+        "department": "甲状腺外科",
+        "doctor": "张医生",
+        "entity_refs": ["甲状腺癌根治术"],
+        "bundle_refs": ["ctx_0"]
+      },
+      {
+        "fee_index": 1,
+        "event_time": "2025-12-05 08:45:00",
+        "consumption_item": "超声刀",
+        "category": "其他",
+        "amount": 3500.0,
+        "quantity": 1,
+        "unit_price": 3500.0,
+        "department": "甲状腺外科",
+        "doctor": "张医生",
+        "entity_refs": ["超声刀"],
+        "bundle_refs": ["ctx_0"]
+      },
+      {
+        "fee_index": 2,
+        "event_time": "2025-12-05 09:00:00",
+        "consumption_item": "病理检查",
+        "category": "检验",
+        "amount": 800.0,
+        "quantity": 1,
+        "unit_price": 800.0,
+        "department": "病理科",
+        "doctor": "李医生",
+        "entity_refs": [],
+        "bundle_refs": []
+      },
+      {
+        "fee_index": 3,
+        "event_time": "2025-12-05 07:50:00",
+        "consumption_item": "丙泊酚",
+        "category": "药品/输液",
+        "amount": 150.0,
+        "quantity": 1,
+        "unit_price": 150.0,
+        "department": "麻醉科",
+        "doctor": "王医生",
+        "entity_refs": ["丙泊酚"],
+        "bundle_refs": ["ctx_1"]
+      }
+    ]
+  },
+  "event_map": {}
+}

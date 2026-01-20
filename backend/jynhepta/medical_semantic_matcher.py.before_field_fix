@@ -1,0 +1,496 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+医学语义匹配引擎 - 实体与消费项目智能匹配
+
+功能:
+1. 精确匹配: 实体名称直接在消费项目中查找
+2. 语义匹配: PubMedBERT计算相似度（阈值0.8）
+3. 类别增强: 同类型实体优先匹配
+
+作者: Claude Code
+日期: 2025-11-21
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from typing import Any, Dict, List, Optional, Tuple
+from collections import defaultdict
+
+import pandas as pd
+import numpy as np
+from scipy.spatial.distance import cosine
+
+logger = logging.getLogger(__name__)
+
+
+class MedicalSemanticMatcher:
+    """
+    医学语义匹配引擎
+    
+    将提取的医学实体与消费项目（费用表）进行智能匹配
+    """
+    
+    def __init__(self, embedder):
+        """
+        初始化语义匹配引擎
+        
+        Args:
+            embedder: PubMedBERT Sentence Transformer
+        """
+        self.embedder = embedder
+        
+        # 匹配策略阈值
+        self.exact_match_threshold = 0.95  # 精确匹配（完全相同或包含）
+        self.semantic_match_threshold = 0.80  # 语义匹配
+        self.category_boost = 0.10  # 类别匹配加分
+        
+        # 实体类型到消费类别的映射
+        self.entity_to_category_map = {
+            'PROCEDURE': ['手术治疗', '治疗'],
+            'TEST': ['检查', '化验'],
+            'MEDICATION': ['西药', '中成药'],
+            'DIAGNOSIS': [],  # 诊断通常不直接对应消费项目
+            'ANATOMY': []  # 解剖部位通常不直接对应消费项目
+        }
+        
+        # 预计算的消费项目embeddings缓存
+        self.consumption_embeddings = {}
+        
+        logger.info("医学语义匹配引擎初始化完成")
+    
+    def precompute_consumption_embeddings(self, consumption_df: pd.DataFrame) -> None:
+        """
+        预计算所有消费项目的语义向量
+        
+        Args:
+            consumption_df: 消费项目DataFrame（包含'消费项目'列）
+        """
+        logger.info(f"开始预计算 {len(consumption_df)} 个消费项目的语义向量...")
+        
+        for idx, row in consumption_df.iterrows():
+            item_name = str(row.get('消费项目', ''))
+            if item_name and item_name not in self.consumption_embeddings:
+                embedding = self.embedder.encode(item_name)
+                self.consumption_embeddings[item_name] = embedding
+        
+        logger.info(f"预计算完成，缓存了 {len(self.consumption_embeddings)} 个消费项目向量")
+    
+    def match_entity_to_consumption(
+        self,
+        entity: Dict[str, Any],
+        consumption_df: pd.DataFrame,
+        top_k: int = 5
+    ) -> List[Dict[str, Any]]:
+        """
+        将单个实体匹配到消费项目
+        
+        Args:
+            entity: 医学实体字典，包含'text', 'type', 'embedding'
+            consumption_df: 消费项目DataFrame
+            top_k: 返回前k个最佳匹配
+            
+        Returns:
+            匹配结果列表，每个包含:
+            {
+                'consumption_item': str,
+                'match_score': float,
+                'match_type': str,  # 'exact', 'semantic', 'category_enhanced'
+                'consumption_data': dict
+            }
+        """
+        entity_text = entity['text']
+        entity_type = entity['type']
+        entity_embedding = entity['embedding']
+        
+        matches = []
+        
+        # 策略1: 精确匹配
+        exact_matches = self._exact_match(entity_text, consumption_df)
+        matches.extend(exact_matches)
+        
+        # 策略2: 语义匹配
+        if len(matches) < top_k:
+            semantic_matches = self._semantic_match(
+                entity_text,
+                entity_type,
+                entity_embedding,
+                consumption_df,
+                top_k=top_k * 2  # 多取一些候选
+            )
+            matches.extend(semantic_matches)
+        
+        # 去重并排序
+        matches = self._deduplicate_and_rank(matches, top_k)
+        
+        return matches
+    
+    def _exact_match(
+        self,
+        entity_text: str,
+        consumption_df: pd.DataFrame
+    ) -> List[Dict[str, Any]]:
+        """
+        精确匹配策略
+        
+        匹配规则:
+        1. 实体名称完全等于消费项目名称
+        2. 实体名称包含于消费项目名称
+        3. 消费项目名称包含实体名称（部分匹配）
+        """
+        exact_matches = []
+        
+        for idx, row in consumption_df.iterrows():
+            item_name = str(row.get('消费项目', ''))
+            
+            # 完全匹配
+            if entity_text == item_name:
+                exact_matches.append({
+                    'consumption_item': item_name,
+                    'match_score': 1.0,
+                    'match_type': 'exact_full',
+                    'consumption_data': row.to_dict(),
+                    'consumption_index': int(idx)
+                })
+            # 实体包含于消费项目
+            elif entity_text in item_name:
+                score = len(entity_text) / len(item_name)  # 根据占比计算分数
+                exact_matches.append({
+                    'consumption_item': item_name,
+                    'match_score': min(score + 0.5, 0.99),  # 最高0.99
+                    'match_type': 'exact_contains',
+                    'consumption_data': row.to_dict(),
+                    'consumption_index': int(idx)
+                })
+            # 消费项目包含于实体（较少见）
+            elif item_name in entity_text:
+                score = len(item_name) / len(entity_text)
+                exact_matches.append({
+                    'consumption_item': item_name,
+                    'match_score': min(score + 0.4, 0.95),
+                    'match_type': 'exact_partial',
+                    'consumption_data': row.to_dict(),
+                    'consumption_index': int(idx)
+                })
+        
+        return exact_matches
+    
+    def _semantic_match(
+        self,
+        entity_text: str,
+        entity_type: str,
+        entity_embedding: np.ndarray,
+        consumption_df: pd.DataFrame,
+        top_k: int = 10
+    ) -> List[Dict[str, Any]]:
+        """
+        语义匹配策略
+        
+        使用PubMedBERT计算实体与消费项目的语义相似度
+        """
+        semantic_matches = []
+        
+        for idx, row in consumption_df.iterrows():
+            item_name = str(row.get('消费项目', ''))
+            item_category = str(row.get('类别', ''))
+            
+            # 获取或计算消费项目的embedding
+            if item_name in self.consumption_embeddings:
+                item_embedding = self.consumption_embeddings[item_name]
+            else:
+                item_embedding = self.embedder.encode(item_name)
+                self.consumption_embeddings[item_name] = item_embedding
+            
+            # 计算余弦相似度
+            similarity = 1 - cosine(entity_embedding, item_embedding)
+            
+            # 类别增强: 如果实体类型匹配消费类别，加分
+            category_match = False
+            if entity_type in self.entity_to_category_map:
+                expected_categories = self.entity_to_category_map[entity_type]
+                if item_category in expected_categories:
+                    similarity += self.category_boost
+                    category_match = True
+            
+            # 只保留高于阈值的匹配
+            if similarity >= self.semantic_match_threshold:
+                match_type = 'semantic_category_enhanced' if category_match else 'semantic'
+                semantic_matches.append({
+                    'consumption_item': item_name,
+                    'match_score': min(similarity, 0.99),  # 防止超过1.0
+                    'match_type': match_type,
+                    'consumption_data': row.to_dict(),
+                    'consumption_index': int(idx)
+                })
+        
+        # 按相似度排序
+        semantic_matches.sort(key=lambda x: x['match_score'], reverse=True)
+        
+        return semantic_matches[:top_k]
+    
+    def _deduplicate_and_rank(
+        self,
+        matches: List[Dict[str, Any]],
+        top_k: int
+    ) -> List[Dict[str, Any]]:
+        """
+        去重并排序匹配结果
+        
+        同一个消费项目只保留得分最高的匹配
+        """
+        # 按消费项目名称分组
+        item_groups = defaultdict(list)
+        for match in matches:
+            item_name = match['consumption_item']
+            item_groups[item_name].append(match)
+        
+        # 每组只保留得分最高的
+        deduplicated = []
+        for item_name, group in item_groups.items():
+            best_match = max(group, key=lambda x: x['match_score'])
+            deduplicated.append(best_match)
+        
+        # 按得分排序
+        deduplicated.sort(key=lambda x: x['match_score'], reverse=True)
+        
+        return deduplicated[:top_k]
+    
+    def match_all_entities(
+        self,
+        entities: List[Dict[str, Any]],
+        consumption_df: pd.DataFrame,
+        top_k: int = 5
+    ) -> Dict[str, List[Dict[str, Any]]]:
+        """
+        批量匹配所有实体到消费项目
+        
+        Args:
+            entities: 实体列表
+            consumption_df: 消费项目DataFrame
+            top_k: 每个实体返回前k个最佳匹配
+            
+        Returns:
+            实体到匹配结果的映射字典
+        """
+        logger.info(f"开始匹配 {len(entities)} 个实体到 {len(consumption_df)} 个消费项目...")
+        
+        # 预计算消费项目embeddings
+        self.precompute_consumption_embeddings(consumption_df)
+        
+        entity_matches = {}
+        
+        for i, entity in enumerate(entities):
+            entity_text = entity['text']
+            
+            # 跳过诊断和解剖部位（通常不对应消费项目）
+            if entity['type'] in ['DIAGNOSIS', 'ANATOMY']:
+                logger.debug(f"跳过 {entity['type']} 类型实体: {entity_text}")
+                continue
+            
+            matches = self.match_entity_to_consumption(entity, consumption_df, top_k)
+            
+            if matches:
+                entity_matches[entity_text] = matches
+                logger.debug(
+                    f"实体 '{entity_text}' 匹配到 {len(matches)} 个消费项目 "
+                    f"(最高分: {matches[0]['match_score']:.2f})"
+                )
+            
+            if (i + 1) % 10 == 0:
+                logger.info(f"已处理 {i+1}/{len(entities)} 个实体...")
+        
+        logger.info(f"匹配完成，{len(entity_matches)}/{len(entities)} 个实体找到匹配")
+        
+        return entity_matches
+    
+    def build_bidirectional_links(
+        self,
+        entity_matches: Dict[str, List[Dict[str, Any]]],
+        entities: List[Dict[str, Any]],
+        consumption_df: pd.DataFrame
+    ) -> Tuple[Dict[str, List[int]], Dict[int, List[str]]]:
+        """
+        构建双向链接索引
+        
+        Args:
+            entity_matches: 实体匹配结果
+            entities: 实体列表
+            consumption_df: 消费项目DataFrame
+            
+        Returns:
+            (forward_links, backward_links)
+            forward_links: {实体文本: [消费项目索引列表]}
+            backward_links: {消费项目索引: [实体文本列表]}
+        """
+        logger.info("构建双向链接索引...")
+        
+        forward_links = {}  # 实体 → 消费项目
+        backward_links = defaultdict(list)  # 消费项目 → 实体
+        
+        for entity_text, matches in entity_matches.items():
+            # 降低阈值到0.70,因为语义匹配已经在0.80过滤过了
+            # 这里保留中高分匹配,避免过度过滤
+            high_score_matches = [m for m in matches if m['match_score'] >= 0.70]
+
+            if high_score_matches:
+                consumption_indices = [m['consumption_index'] for m in high_score_matches]
+                forward_links[entity_text] = consumption_indices
+
+                # 反向链接
+                for idx in consumption_indices:
+                    backward_links[idx].append(entity_text)
+        
+        logger.info(
+            f"双向链接构建完成: "
+            f"{len(forward_links)} 个实体链接到消费项目, "
+            f"{len(backward_links)} 个消费项目被实体引用"
+        )
+        
+        return forward_links, dict(backward_links)
+    
+    def get_matching_summary(
+        self,
+        entity_matches: Dict[str, List[Dict[str, Any]]]
+    ) -> Dict[str, Any]:
+        """
+        生成匹配结果摘要
+        
+        Returns:
+            统计信息字典
+        """
+        total_entities = len(entity_matches)
+        
+        # 统计匹配类型
+        match_type_counts = defaultdict(int)
+        total_matches = 0
+        
+        for entity_text, matches in entity_matches.items():
+            total_matches += len(matches)
+            for match in matches:
+                match_type_counts[match['match_type']] += 1
+        
+        # 统计匹配分数分布
+        all_scores = []
+        for matches in entity_matches.values():
+            all_scores.extend([m['match_score'] for m in matches])
+        
+        return {
+            'total_entities_matched': total_entities,
+            'total_match_pairs': total_matches,
+            'avg_matches_per_entity': total_matches / total_entities if total_entities > 0 else 0,
+            'match_type_distribution': dict(match_type_counts),
+            'score_stats': {
+                'mean': np.mean(all_scores) if all_scores else 0,
+                'median': np.median(all_scores) if all_scores else 0,
+                'min': np.min(all_scores) if all_scores else 0,
+                'max': np.max(all_scores) if all_scores else 0
+            }
+        }
+
+
+def test_semantic_matcher():
+    """测试语义匹配引擎"""
+    import sys
+    sys.path.insert(0, "/home/oala/Medgemma_Again/nightingale/shi")
+    
+    from utils.medgemma_client import MedGemmaClient
+    from sentence_transformers import SentenceTransformer
+    from medical_ner_engine import MedicalNEREngine
+    
+    # 初始化
+    print("初始化NER引擎和语义匹配引擎...")
+    llm = MedGemmaClient()
+    embedder = SentenceTransformer('neuml/pubmedbert-base-embeddings')
+    
+    ner_engine = MedicalNEREngine(llm, embedder)
+    matcher = MedicalSemanticMatcher(embedder)
+    
+    # 加载J40485数据
+    print("\n加载J40485数据...")
+    
+    # 1. 加载文书，提取实体
+    notes_df = pd.read_csv(
+        '/home/oala/Medgemma_Again/nightingale/shi/db_normalized/J40485/case_notes.csv'
+    ).head(10)  # 只取前10条文书做快速测试
+    
+    print(f"文书数量: {len(notes_df)}")
+    
+    print("\n提取医学实体...")
+    entities = ner_engine.extract_entities(notes_df)
+    print(f"提取到 {len(entities)} 个唯一实体")
+    
+    # 2. 加载消费项目
+    consumption_df = pd.read_csv(
+        '/home/oala/Medgemma_Again/nightingale/shi/db_normalized/J40485/consumption_events_integrated.csv'
+    )
+    print(f"消费项目数量: {len(consumption_df)}")
+    
+    # 3. 匹配实体到消费项目
+    print("\n开始语义匹配...")
+    entity_matches = matcher.match_all_entities(entities, consumption_df, top_k=5)
+    
+    # 4. 显示匹配结果
+    print(f"\n{'='*80}")
+    print("语义匹配结果")
+    print(f"{'='*80}\n")
+    
+    summary = matcher.get_matching_summary(entity_matches)
+    
+    print(f"匹配成功的实体: {summary['total_entities_matched']}")
+    print(f"总匹配对数: {summary['total_match_pairs']}")
+    print(f"平均每个实体匹配数: {summary['avg_matches_per_entity']:.1f}")
+    
+    print(f"\n匹配类型分布:")
+    for match_type, count in summary['match_type_distribution'].items():
+        print(f"  • {match_type}: {count}次")
+    
+    print(f"\n匹配分数统计:")
+    print(f"  平均分: {summary['score_stats']['mean']:.3f}")
+    print(f"  中位数: {summary['score_stats']['median']:.3f}")
+    print(f"  最高分: {summary['score_stats']['max']:.3f}")
+    print(f"  最低分: {summary['score_stats']['min']:.3f}")
+    
+    # 显示前10个匹配示例
+    print(f"\n匹配示例 (前10个):")
+    for i, (entity_text, matches) in enumerate(list(entity_matches.items())[:10], 1):
+        print(f"\n{i}. 实体: '{entity_text}'")
+        for j, match in enumerate(matches[:3], 1):  # 每个实体显示前3个匹配
+            print(
+                f"   {j}) {match['consumption_item']} "
+                f"[{match['match_type']}, 分数: {match['match_score']:.3f}]"
+            )
+    
+    # 5. 构建双向链接
+    print(f"\n{'='*80}")
+    print("双向链接")
+    print(f"{'='*80}\n")
+    
+    forward_links, backward_links = matcher.build_bidirectional_links(
+        entity_matches, entities, consumption_df
+    )
+    
+    print(f"正向链接: {len(forward_links)} 个实体")
+    print(f"反向链接: {len(backward_links)} 个消费项目")
+    
+    # 显示前5个双向链接示例
+    print(f"\n正向链接示例 (实体 → 消费项目):")
+    for i, (entity_text, indices) in enumerate(list(forward_links.items())[:5], 1):
+        print(f"{i}. '{entity_text}' → {len(indices)}个消费项目")
+        for idx in indices[:3]:
+            item = consumption_df.iloc[idx]['消费项目']
+            print(f"     - {item}")
+    
+    print(f"\n反向链接示例 (消费项目 → 实体):")
+    for i, (idx, entity_texts) in enumerate(list(backward_links.items())[:5], 1):
+        item = consumption_df.iloc[idx]['消费项目']
+        print(f"{i}. '{item}' ← {len(entity_texts)}个实体")
+        for text in entity_texts[:3]:
+            print(f"     - {text}")
+    
+    return entity_matches, forward_links, backward_links
+
+
+if __name__ == '__main__':
+    test_semantic_matcher()

@@ -1,0 +1,32 @@
+# 前端Dockerfile - JynHepta医疗AI系统
+# 基于Nginx的静态文件服务器
+
+FROM nginx:alpine
+
+# 安装Node.js用于构建（如果需要）
+RUN apk add --no-cache \
+    curl \
+    nodejs \
+    npm
+
+# 设置工作目录
+WORKDIR /app
+
+# 复制前端文件
+COPY frontend/ /usr/share/nginx/html/
+
+# 复制Nginx配置
+COPY scripts/docker/nginx.conf /etc/nginx/nginx.conf
+
+# 创建日志目录
+RUN mkdir -p /var/log/nginx
+
+# 暴露端口
+EXPOSE 80
+
+# 健康检查
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+    CMD curl -f http://localhost/ || exit 1
+
+# 启动Nginx
+CMD ["nginx", "-g", "daemon off;"]
